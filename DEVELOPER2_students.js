@@ -107,6 +107,9 @@ function handleStudentSubmit(event) {
   const searchInput = document.getElementById("studentSearch");
 
   try {
+    if (typeof ensureStorageReady === "function") {
+      ensureStorageReady();
+    }
     const newStudent = readStudentForm();
     const students = getStudents();
     const validationError = validateStudent(newStudent, students);

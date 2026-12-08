@@ -261,8 +261,8 @@ function showMessage(message, type = "info") {
 
 function renderCommonUI() {
   const currentPage = document.body.dataset.page || "dashboard";
-  const navbarHost = document.getElementById("commonNavbar");
-  const footerHost = document.getElementById("commonFooter");
+  const navbarHost = document.getElementById("commonNavbar") || document.getElementById("app-navbar");
+  const footerHost = document.getElementById("commonFooter") || document.getElementById("app-footer");
 
   if (navbarHost) {
     navbarHost.replaceChildren();
@@ -300,7 +300,7 @@ function renderCommonUI() {
     list.className = "navbar-nav ms-auto mb-2 mb-md-0";
     const links = [
       { label: "Dashboard", href: "index.html", page: "dashboard" },
-      { label: "Students", href: "students.html", page: "students" },
+      { label: "Students", href: "DEVELOPER2_students.html", page: "students" },
       { label: "Shortlist", href: "shortlist.html", page: "shortlist" }
     ];
 
