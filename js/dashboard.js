@@ -261,8 +261,8 @@ function showMessage(message, type = "info") {
 
 function renderCommonUI() {
   const currentPage = document.body.dataset.page || "dashboard";
-  const navbarHost = document.getElementById("commonNavbar");
-  const footerHost = document.getElementById("commonFooter");
+  const navbarHost = document.getElementById("app-navbar");
+  const footerHost = document.getElementById("app-footer");
 
   if (navbarHost) {
     navbarHost.replaceChildren();
