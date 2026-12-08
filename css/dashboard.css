@@ -1,0 +1,240 @@
+/* PlacementManager shared design system + dashboard styles */
+:root {
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --navbar: #0F172A;
+  --background: #F8FAFC;
+  --surface: #FFFFFF;
+  --text: #1F2937;
+  --muted: #64748B;
+  --border: #E2E8F0;
+  --success: #15803D;
+  --success-bg: #DCFCE7;
+  --danger: #B91C1C;
+  --danger-bg: #FEE2E2;
+  --warning: #92400E;
+  --warning-bg: #FEF3C7;
+}
+
+* { box-sizing: border-box; }
+
+html, body { min-height: 100%; }
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+main { flex: 1; }
+
+.app-container {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.app-navbar, .app-footer {
+  min-height: 64px;
+  background: var(--navbar);
+  color: #fff;
+}
+
+.app-navbar .navbar-brand {
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.app-navbar .nav-link {
+  color: #CBD5E1;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.app-navbar .nav-link:hover,
+.app-navbar .nav-link.active {
+  color: #fff;
+  background: rgba(255,255,255,.12);
+}
+
+.app-navbar .navbar-toggler { border-color: rgba(255,255,255,.3); }
+.app-navbar .navbar-toggler:focus { box-shadow: 0 0 0 .2rem rgba(255,255,255,.2); }
+
+.app-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 20px;
+  font-size: 13px;
+  text-align: center;
+  color: #CBD5E1;
+}
+
+.app-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .03);
+}
+
+.page-title { font-size: 28px; font-weight: 700; letter-spacing: -.6px; color: var(--text); }
+.page-subtitle, .section-subtitle { color: var(--muted); font-size: 14px; }
+.section-title { font-size: 18px; font-weight: 700; color: var(--text); }
+.stat-value { font-size: 32px; font-weight: 700; line-height: 1.2; letter-spacing: -.7px; }
+.stat-label { color: var(--muted); font-size: 14px; margin-top: 4px; }
+
+.btn, .form-control, .form-select {
+  min-height: 44px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.btn { font-weight: 600; padding: 9px 16px; }
+.btn-primary {
+  --bs-btn-bg: var(--primary);
+  --bs-btn-border-color: var(--primary);
+  --bs-btn-hover-bg: var(--primary-hover);
+  --bs-btn-hover-border-color: var(--primary-hover);
+  --bs-btn-active-bg: var(--primary-hover);
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--primary);
+  --bs-btn-border-color: #BFDBFE;
+  --bs-btn-hover-bg: #EFF6FF;
+  --bs-btn-hover-color: var(--primary-hover);
+  --bs-btn-hover-border-color: #93C5FD;
+  --bs-btn-active-bg: #DBEAFE;
+  --bs-btn-active-color: var(--primary-hover);
+  --bs-btn-active-border-color: #93C5FD;
+}
+.form-label { font-size: 14px; font-weight: 600; }
+
+.table { font-size: 14px; margin-bottom: 0; }
+.table th, .table td { padding: 12px; vertical-align: middle; border-color: #EEF2F7; }
+.table th {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: #F8FAFC;
+}
+.table thead th:first-child { border-top-left-radius: 8px; }
+.table thead th:last-child { border-top-right-radius: 8px; }
+
+.status-badge {
+  display: inline-block;
+  margin: 2px 3px 2px 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.badge-eligible { background: var(--success-bg); color: var(--success); }
+.badge-ineligible { background: var(--danger-bg); color: var(--danger); }
+.badge-warning { background: var(--warning-bg); color: var(--warning); }
+
+#pageMessage .alert {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: 9px;
+  font-size: 14px;
+}
+
+.dashboard-page .criteria-card {
+  padding: 18px 22px;
+  background: linear-gradient(110deg, #FFFFFF 0%, #F8FBFF 100%);
+}
+.dashboard-page .criteria-title { font-size: 14px; font-weight: 700; margin-right: 4px; }
+.dashboard-page .criteria-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 10px;
+  border: 1px solid #DBEAFE;
+  border-radius: 7px;
+  background: #EFF6FF;
+  color: #1E40AF;
+  font-size: 12px;
+  font-weight: 700;
+}
+.dashboard-page .criteria-note { color: var(--muted); font-size: 12px; }
+
+.dashboard-page .stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 122px;
+}
+.dashboard-page .stat-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.dashboard-page .stat-icon-blue { background: #DBEAFE; color: #1D4ED8; }
+.dashboard-page .stat-icon-green { background: var(--success-bg); color: var(--success); font-size: 22px; }
+.dashboard-page .stat-icon-red { background: var(--danger-bg); color: var(--danger); font-size: 22px; }
+
+.dashboard-page .section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.dashboard-page .section-count {
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #F1F5F9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.empty-state,
+.dashboard-page .empty-state {
+  padding: 28px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.dashboard-page .student-name { font-weight: 650; color: var(--text); }
+.dashboard-page .rank-number {
+  display: inline-grid;
+  width: 27px;
+  height: 27px;
+  place-items: center;
+  border-radius: 8px;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-weight: 700;
+  font-size: 12px;
+}
+.dashboard-page .score-value { font-weight: 700; font-variant-numeric: tabular-nums; }
+.dashboard-page .department-name { font-weight: 650; }
+.dashboard-page .dashboard-bottom-action { padding-bottom: 8px; }
+
+@media (max-width: 767px) {
+  .app-container, .app-card { padding: 16px; }
+  .page-title { font-size: 24px; }
+  .dashboard-page .criteria-card { padding: 16px; }
+  .dashboard-page .stat-card { min-height: 100px; }
+  .dashboard-page .section-heading { margin-bottom: 12px; }
+}
