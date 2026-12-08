@@ -1,0 +1,212 @@
+/**
+ * PlacementManager - Shortlist Page Styles
+ * Developer 3 - Eligibility & Shortlisting
+ */
+
+/* Scoped shortlist page styles */
+.shortlist-page .section-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* Search and limit controls */
+.shortlist-page .form-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.shortlist-page .form-control,
+.shortlist-page .btn {
+  min-height: 44px;
+}
+
+/* Shortlist counter styling */
+.shortlist-page #shortlistCount {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* Table styling */
+.shortlist-page .table {
+  margin-bottom: 0;
+}
+
+.shortlist-page .table th {
+  background-color: var(--background);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  border-bottom: 2px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.shortlist-page .table td {
+  font-size: 14px;
+  vertical-align: middle;
+  color: var(--text);
+}
+
+.shortlist-page .table-hover tbody tr:hover {
+  background-color: var(--background);
+  transition: background-color 0.2s ease;
+}
+
+/* Action button styling */
+.shortlist-page .btn-action {
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 6px 16px;
+  white-space: nowrap;
+}
+
+.shortlist-page .btn-primary.btn-action {
+  background-color: var(--primary);
+  border-color: var(--primary);
+}
+
+.shortlist-page .btn-primary.btn-action:hover {
+  background-color: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.shortlist-page .btn-outline-danger.btn-action {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.shortlist-page .btn-outline-danger.btn-action:hover {
+  background-color: var(--danger);
+  border-color: var(--danger);
+  color: white;
+}
+
+.shortlist-page .btn-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Score display */
+.shortlist-page .score-value {
+  font-weight: 600;
+  color: var(--text);
+  font-family: 'Courier New', monospace;
+}
+
+/* Rank display */
+.shortlist-page .rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background-color: var(--primary);
+  color: white;
+  border-radius: 50%;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+/* Reason badges */
+.shortlist-page .reason-badge {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  margin: 2px;
+  background-color: var(--danger-bg);
+  color: var(--danger);
+}
+
+/* Empty state */
+.shortlist-page .empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* Warning text for limit changes */
+.shortlist-page .warning-text {
+  font-size: 13px;
+  color: var(--warning);
+  margin-top: 4px;
+  font-style: italic;
+}
+
+/* Responsive adjustments */
+@media (max-width: 767px) {
+  .shortlist-page .table {
+    font-size: 13px;
+  }
+  
+  .shortlist-page .table th,
+  .shortlist-page .table td {
+    padding: 8px;
+  }
+  
+  .shortlist-page .btn-action {
+    font-size: 12px;
+    padding: 4px 12px;
+    min-height: 32px;
+  }
+  
+  .shortlist-page .rank-badge {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+}
+
+/* Success/warning message styling */
+.shortlist-page .alert {
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.shortlist-page .alert-success {
+  background-color: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success);
+}
+
+.shortlist-page .alert-warning {
+  background-color: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.shortlist-page .alert-danger {
+  background-color: var(--danger-bg);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+/* Table cell text truncation for long content */
+.shortlist-page .text-truncate-cell {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Highlight shortlisted rows */
+.shortlist-page .row-shortlisted {
+  background-color: rgba(37, 99, 235, 0.05);
+}
+
+/* Loading state (optional enhancement) */
+.shortlist-page .loading-overlay {
+  position: relative;
+  opacity: 0.6;
+  pointer-events: none;
+}
