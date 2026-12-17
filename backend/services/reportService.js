@@ -144,12 +144,27 @@ async function countShortlistedStudents(mongooseLib = mongoose, eligibilityExpr)
     return flagAgg[0].count;
   }
 
-  // Strategy 2: Developer 3 ShortlistState collection (shortliststates) or shortlists collection
-  const collections = await db.listCollections({}, { nameOnly: true }).toArray();
-  const names = new Set(collections.map((c) => c.name));
-
-  if (names.has("shortliststates")) {
+  // Strategy 2: Developer 3 ShortlistState collection (shortliststates) — query directly without listCollections()
+  try {
     const stateCol = db.collection("shortliststates");
+    if (!stateCol || typeof stateCol.findOne !== "function") {
+      return 0;
+    }
+
+    const allocDoc = await stateCol.findOne({ key: "allocations", isDeleted: { $ne: true } });
+    if (allocDoc && Array.isArray(allocDoc.metadata?.items)) {
+      const placedIds = [
+        ...new Set(
+          allocDoc.metadata.items
+            .filter((i) => !i.isDeleted && i.status === "SELECTED")
+            .map((i) => i.studentId)
+        )
+      ];
+      if (placedIds.length > 0) {
+        return placedIds.length;
+      }
+    }
+
     const stateDoc = await stateCol.findOne({
       isDeleted: { $ne: true },
       $or: [{ key: "placement-default" }, { key: "default" }]
@@ -179,10 +194,19 @@ async function countShortlistedStudents(mongooseLib = mongoose, eligibilityExpr)
 
       return matched.length > 0 ? matched[0].count : 0;
     }
+  } catch (err) {
+    if (!err || !String(err.message).includes("not allowed")) {
+      throw err;
+    }
   }
 
-  for (const colName of ["shortlists", "shortlisted"]) {
-    if (!names.has(colName)) continue;
+  return 0;
+}
+
+/* Legacy fallback block removed to avoid Atlas listCollections permission errors */
+async function _unusedLegacyShortlistLookup() {
+  const names = new Set();
+  if (false) {
     const shortlistCol = db.collection(colName);
 
     const shortlistAgg = await shortlistCol

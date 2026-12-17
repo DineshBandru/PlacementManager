@@ -1,15 +1,19 @@
+"use strict";
+
 const Student = require("../models/Student");
 const AppError = require("../utils/AppError");
-const asyncHandler = require("../middleware/asyncHandler");
-const { sendSuccess } = require("../utils/response");
-const { runMutation } = require("../utils/runMutation");
-const { writeAudit } = require("../utils/writeAudit");
+const asyncHandler = require("../utils/asyncHandler");
+const { runMutation } = require("../services/mutationService");
+const { writeAudit } = require("../services/auditService");
 const { normalizeStudentPayload } = require("../middleware/validateStudent");
-const { importLegacyShortlist } = require("../services/shortlistService");
+const {
+  importLegacyShortlist,
+  getOrCreateShortlistState
+} = require("../services/shortlistService");
 
 function validateImportBody(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
-    throw new AppError(400, "VALIDATION_ERROR", "Import payload must be an object.");
+    throw new AppError("Import payload must be an object.", 400, "VALIDATION_ERROR");
   }
 
   const students = body.students;
@@ -17,19 +21,19 @@ function validateImportBody(body) {
   const shortlistLimit = body.shortlistLimit ?? null;
 
   if (!Array.isArray(students)) {
-    throw new AppError(400, "VALIDATION_ERROR", "'students' must be an array.");
+    throw new AppError("'students' must be an array.", 400, "VALIDATION_ERROR");
   }
   if (!Array.isArray(shortlistedStudentIds)) {
-    throw new AppError(400, "VALIDATION_ERROR", "'shortlistedStudentIds' must be an array.");
+    throw new AppError("'shortlistedStudentIds' must be an array.", 400, "VALIDATION_ERROR");
   }
   if (
     shortlistLimit !== null &&
     (!Number.isSafeInteger(shortlistLimit) || shortlistLimit < 1)
   ) {
     throw new AppError(
+      "'shortlistLimit' must be null or a positive integer.",
       400,
-      "VALIDATION_ERROR",
-      "'shortlistLimit' must be null or a positive integer."
+      "VALIDATION_ERROR"
     );
   }
 
@@ -39,7 +43,7 @@ function validateImportBody(body) {
   for (let i = 0; i < students.length; i++) {
     const { error, data } = normalizeStudentPayload(students[i], { partial: false });
     if (error) {
-      throw new AppError(400, "VALIDATION_ERROR", `Student row ${i + 1}: ${error}`);
+      throw new AppError(`Student row ${i + 1}: ${error}`, 400, "VALIDATION_ERROR");
     }
     if (!seenIds.has(data.id)) {
       seenIds.add(data.id);
@@ -47,7 +51,9 @@ function validateImportBody(body) {
     }
   }
 
-  const normalizedShortlistIds = shortlistedStudentIds.map(id => String(id ?? "").trim()).filter(Boolean);
+  const normalizedShortlistIds = shortlistedStudentIds
+    .map(id => String(id ?? "").trim())
+    .filter(Boolean);
 
   return {
     students: normalizedStudents,
@@ -63,53 +69,64 @@ function validateImportBody(body) {
 const importPhase1Data = asyncHandler(async (req, res) => {
   const validated = validateImportBody(req.body);
 
-  const result = await runMutation(req, async ({ session }) => {
+  const { statusCode, body } = await runMutation(req, async ({ session }) => {
     let imported = 0;
     let skipped = 0;
 
     for (const studentData of validated.students) {
-      // Atomic duplicate-safe upsert: inserts only when no active student with this id exists.
-      const existingBefore = await Student.findOneAndUpdate(
-        { id: studentData.id, isDeleted: false },
-        { $setOnInsert: { ...studentData, isDeleted: false } },
-        { upsert: true, new: false, session }
-      ).lean();
+      const existing = await Student.findOne({ id: studentData.id, isDeleted: false })
+        .session(session)
+        .lean();
 
-      if (existingBefore) {
+      if (existing) {
         skipped += 1;
       } else {
+        const [created] = await Student.create([{ ...studentData, isDeleted: false }], { session });
+        const plain = created.toObject();
         imported += 1;
-        await writeAudit(
-          {
-            collection: "students",
-            recordId: studentData.id,
-            action: "CREATE",
-            oldValue: null,
-            newValue: { ...studentData, isDeleted: false }
-          },
-          { session }
-        );
+        await writeAudit({
+          collection: "students",
+          recordId: plain._id,
+          action: "CREATE",
+          oldValue: null,
+          newValue: plain,
+          session
+        });
       }
     }
 
-    const shortlistResult = await importLegacyShortlist(
-      {
-        shortlistedStudentIds: validated.shortlistedStudentIds,
-        shortlistLimit: validated.shortlistLimit
-      },
-      { session }
-    );
+    let shortlistImported = false;
+    const state = await getOrCreateShortlistState({ session });
+    if (!state.legacyImported && (validated.shortlistedStudentIds.length > 0 || validated.shortlistLimit !== null)) {
+      const shortlistResult = await importLegacyShortlist(
+        {
+          shortlistedStudentIds: validated.shortlistedStudentIds,
+          shortlistLimit: validated.shortlistLimit
+        },
+        { session }
+      );
+      shortlistImported = Boolean(shortlistResult && shortlistResult.imported > 0);
+      await writeAudit({
+        collection: "shortliststates",
+        recordId: state._id,
+        action: "UPDATE",
+        oldValue: { legacyImported: false },
+        newValue: shortlistResult,
+        session
+      });
+    }
 
     return {
-      imported,
-      skipped,
-      shortlistImported: Boolean(
-        typeof shortlistResult === "boolean" ? shortlistResult : shortlistResult?.imported
-      )
+      statusCode: 200,
+      data: {
+        imported,
+        skipped,
+        shortlistImported
+      }
     };
   });
 
-  return sendSuccess(res, result, 200);
+  return res.status(statusCode).json(body);
 });
 
 module.exports = { importPhase1Data };

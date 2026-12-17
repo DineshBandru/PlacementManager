@@ -7,7 +7,6 @@ const shortlistStateSchema = new mongoose.Schema({
   key: {
     type: String,
     required: true,
-    unique: true,
     default: 'placement-default',
     trim: true
   },
@@ -40,6 +39,10 @@ const shortlistStateSchema = new mongoose.Schema({
   legacyImported: {
     type: Boolean,
     default: false
+  },
+  metadata: {
+    type: mongoose.Schema.Types.Mixed,
+    default: null
   },
   isDeleted: {
     type: Boolean,

@@ -1,0 +1,95 @@
+{
+  "info": {
+    "name": "PlacementManager Phase 2 API",
+    "description": "Campus Placement Shortlisting Full-Stack API (Phase 2 Part B + Superset-grade rules)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+    },
+    {
+      "name": "Students - List All",
+      "request": { "method": "GET", "url": "{{baseUrl}}/students" }
+    },
+    {
+      "name": "Students - Create (with Idempotency-Key)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "create-student-108-v1" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"108\",\n  \"name\": \"Divya\",\n  \"department\": \"CSE\",\n  \"currentSemester\": 7,\n  \"cgpa\": 8.6,\n  \"activeBacklogs\": 0,\n  \"aptitude\": 82,\n  \"coding\": 88,\n  \"communication\": 80,\n  \"tenthPercent\": 92,\n  \"twelfthPercent\": 90,\n  \"placementStatus\": \"ELIGIBLE_POOL\"\n}"
+        },
+        "url": "{{baseUrl}}/students"
+      }
+    },
+    {
+      "name": "Students - Update Sem-to-Sem (PATCH)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currentSemester\": 8,\n  \"cgpa\": 8.8,\n  \"activeBacklogs\": 0\n}"
+        },
+        "url": "{{baseUrl}}/students/101"
+      }
+    },
+    {
+      "name": "Students - Soft Delete",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/students/108" }
+    },
+    {
+      "name": "Students - Bulk Import (Step 2 Expected Rejections)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"students\": [\n    { \"id\": \"107\", \"name\": \"Vikram\", \"department\": \"CSE\", \"cgpa\": 11, \"aptitude\": 70, \"coding\": 70, \"communication\": 70 },\n    { \"id\": \"101\", \"name\": \"Anil\", \"department\": \"ECE\", \"cgpa\": 8.0, \"aptitude\": 70, \"coding\": 70, \"communication\": 70 }\n  ]\n}"
+        },
+        "url": "{{baseUrl}}/students/import"
+      }
+    },
+    {
+      "name": "Companies - List All",
+      "request": { "method": "GET", "url": "{{baseUrl}}/companies" }
+    },
+    {
+      "name": "Companies - Eligible Ranked Preview (COMP_B)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/companies/COMP_B/eligible" }
+    },
+    {
+      "name": "Shortlists - Allocate (Step 1: Company B then Company A)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": "{{baseUrl}}/shortlists/allocate"
+      }
+    },
+    {
+      "name": "Shortlists - Get Current Allocations",
+      "request": { "method": "GET", "url": "{{baseUrl}}/shortlists" }
+    },
+    {
+      "name": "Reports - Department Eligibility & Avg Score",
+      "request": { "method": "GET", "url": "{{baseUrl}}/reports/departments" }
+    },
+    {
+      "name": "Audit Logs - By Student ID",
+      "request": { "method": "GET", "url": "{{baseUrl}}/auditlogs?recordId=101" }
+    }
+  ]
+}

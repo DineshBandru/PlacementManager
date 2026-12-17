@@ -1,3 +1,5 @@
+"use strict";
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Student = require("../models/Student");
@@ -29,21 +31,19 @@ async function explainIndexes() {
   try {
     await Student.syncIndexes();
 
-    const query = { isDeleted: false, department: "CSE" };
+    const query = { cgpa: { $gte: 7.5 }, aptitude: { $gte: 70 }, isDeleted: false };
 
-    // Compare collection scan ($natural) vs. the { isDeleted: 1, department: 1 } query index
-    // without dropping indexes from the shared database.
     const withoutIndexExplain = await Student.find(query)
       .hint({ $natural: 1 })
       .explain("executionStats");
 
     const withIndexExplain = await Student.find(query)
-      .hint({ isDeleted: 1, department: 1 })
+      .hint({ cgpa: -1, aptitude: -1 })
       .explain("executionStats");
 
     console.log("Query:", JSON.stringify(query));
     console.log("Without query index (COLLSCAN):", summarizeExecution(withoutIndexExplain));
-    console.log("With query index { isDeleted: 1, department: 1 }:", summarizeExecution(withIndexExplain));
+    console.log("With query index { cgpa: -1, aptitude: -1 }:", summarizeExecution(withIndexExplain));
   } finally {
     await mongoose.disconnect();
   }

@@ -15,135 +15,136 @@
     <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
       <div>
         <h1 class="page-title mb-1">Student Management</h1>
-        <p class="page-subtitle mb-0">Add, edit, soft-delete, and search student records backed by MongoDB.</p>
+        <p class="page-subtitle mb-0">Store static 10th/12th records once, update sem-to-sem B.Tech CGPA &amp; backlogs, and run bulk imports.</p>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <button type="button" id="openMigrationModalBtn" class="btn btn-outline-secondary">
           Migrate Phase 1 Data
         </button>
-        <a href="shortlist.html" class="btn btn-outline-primary">View Eligibility</a>
+        <a href="shortlist.html" class="btn btn-outline-primary">Drives &amp; Shortlist</a>
       </div>
     </div>
 
     <div id="migrationBanner" class="mb-3 d-none" aria-live="polite"></div>
     <div id="pageMessage" class="mb-3" role="status" aria-live="polite"></div>
 
-    <section class="app-card student-form-card mb-4" aria-labelledby="addStudentHeading">
-      <h2 id="addStudentHeading" class="section-title text-uppercase mb-3">Add Student</h2>
-      <form id="studentForm" novalidate>
-        <div class="row g-3">
-          <div class="col-12 col-md-6">
-            <label for="studentId" class="form-label">Student ID</label>
-            <input
-              type="text"
-              class="form-control"
-              id="studentId"
-              name="studentId"
-              inputmode="numeric"
-              pattern="\d+"
-              placeholder="Digits only (e.g. 107)"
-              required
-            >
-          </div>
+    <div class="row g-4 mb-4">
+      <div class="col-12 col-lg-7">
+        <section class="app-card student-form-card h-100" aria-labelledby="addStudentHeading">
+          <h2 id="addStudentHeading" class="section-title text-uppercase mb-3">Add Student</h2>
+          <form id="studentForm" novalidate>
+            <div class="row g-3">
+              <div class="col-12 col-md-4">
+                <label for="studentId" class="form-label">Student ID</label>
+                <input type="text" class="form-control" id="studentId" name="studentId" inputmode="numeric" pattern="\d+" placeholder="Digits (e.g. 107)" required>
+              </div>
+              <div class="col-12 col-md-5">
+                <label for="studentName" class="form-label">Name</label>
+                <input type="text" class="form-control" id="studentName" name="studentName" placeholder="Enter student name" required>
+              </div>
+              <div class="col-12 col-md-3">
+                <label for="department" class="form-label">Department</label>
+                <input type="text" class="form-control" id="department" name="department" list="departmentSuggestions" placeholder="CSE, ECE" required>
+                <datalist id="departmentSuggestions">
+                  <option value="CSE"></option>
+                  <option value="ECE"></option>
+                  <option value="CSM"></option>
+                  <option value="IT"></option>
+                </datalist>
+              </div>
 
-          <div class="col-12 col-md-6">
-            <label for="studentName" class="form-label">Name</label>
-            <input
-              type="text"
-              class="form-control"
-              id="studentName"
-              name="studentName"
-              placeholder="Enter student name"
-              required
-            >
-          </div>
+              <div class="col-12"><hr class="my-1"><small class="text-muted fw-semibold text-uppercase">Dynamic B.Tech (Updated Sem-to-Sem)</small></div>
+              <div class="col-6 col-md-3">
+                <label for="currentSemester" class="form-label">Semester</label>
+                <input type="number" class="form-control" id="currentSemester" name="currentSemester" min="1" max="8" step="1" placeholder="1–8">
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="cgpa" class="form-label">CGPA</label>
+                <input type="number" class="form-control" id="cgpa" name="cgpa" min="0" max="10" step="any" placeholder="0–10" required>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="activeBacklogs" class="form-label">Backlogs</label>
+                <input type="number" class="form-control" id="activeBacklogs" name="activeBacklogs" min="0" step="1" value="0" required>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="placementStatus" class="form-label">Pool Status</label>
+                <select id="placementStatus" name="placementStatus" class="form-select">
+                  <option value="ELIGIBLE_POOL" selected>Eligible Pool</option>
+                  <option value="OPTED_OUT">Opted Out</option>
+                  <option value="DEBARRED">Debarred</option>
+                </select>
+              </div>
 
-          <div class="col-12 col-md-6">
-            <label for="department" class="form-label">Department</label>
-            <input
-              type="text"
-              class="form-control"
-              id="department"
-              name="department"
-              list="departmentSuggestions"
-              placeholder="e.g. CSE, ECE, CSM, IT"
-              required
-            >
-            <datalist id="departmentSuggestions">
-              <option value="CSE"></option>
-              <option value="ECE"></option>
-              <option value="CSM"></option>
-              <option value="IT"></option>
-            </datalist>
-          </div>
+              <div class="col-4">
+                <label for="aptitude" class="form-label">Aptitude</label>
+                <input type="number" class="form-control" id="aptitude" name="aptitude" min="0" max="100" step="1" placeholder="0–100" required>
+              </div>
+              <div class="col-4">
+                <label for="coding" class="form-label">Coding</label>
+                <input type="number" class="form-control" id="coding" name="coding" min="0" max="100" step="1" placeholder="0–100" required>
+              </div>
+              <div class="col-4">
+                <label for="communication" class="form-label">Comm</label>
+                <input type="number" class="form-control" id="communication" name="communication" min="0" max="100" step="1" placeholder="0–100" required>
+              </div>
 
-          <div class="col-12 col-md-6">
-            <label for="cgpa" class="form-label">CGPA</label>
-            <input
-              type="number"
-              class="form-control"
-              id="cgpa"
-              name="cgpa"
-              min="0"
-              max="10"
-              step="any"
-              placeholder="0 to 10 (e.g. 8.5)"
-              required
-            >
-          </div>
+              <div class="col-12"><hr class="my-1"><small class="text-muted fw-semibold text-uppercase">Static School Records (Entered Once)</small></div>
+              <div class="col-6">
+                <label for="tenthPercent" class="form-label">10th % (Optional)</label>
+                <input type="number" class="form-control" id="tenthPercent" name="tenthPercent" min="0" max="100" step="any" placeholder="e.g. 90">
+              </div>
+              <div class="col-6">
+                <label for="twelfthPercent" class="form-label">12th / Diploma % (Optional)</label>
+                <input type="number" class="form-control" id="twelfthPercent" name="twelfthPercent" min="0" max="100" step="any" placeholder="e.g. 88">
+              </div>
+            </div>
 
-          <div class="col-12 col-md-6">
-            <label for="aptitude" class="form-label">Aptitude</label>
-            <input
-              type="number"
-              class="form-control"
-              id="aptitude"
-              name="aptitude"
-              min="0"
-              max="100"
-              step="1"
-              placeholder="Whole number (0 to 100)"
-              required
-            >
-          </div>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+              <button type="submit" id="addStudentBtn" class="btn btn-primary">Add Student</button>
+              <button type="reset" id="resetStudentBtn" class="btn btn-outline-secondary">Reset</button>
+            </div>
+          </form>
+        </section>
+      </div>
 
-          <div class="col-12 col-md-6">
-            <label for="coding" class="form-label">Coding</label>
-            <input
-              type="number"
-              class="form-control"
-              id="coding"
-              name="coding"
-              min="0"
-              max="100"
-              step="1"
-              placeholder="Whole number (0 to 100)"
-              required
-            >
+      <div class="col-12 col-lg-5">
+        <section class="app-card h-100" aria-labelledby="bulkImportHeading">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 id="bulkImportHeading" class="section-title text-uppercase mb-0">Bulk Import</h2>
+            <button type="button" id="loadSampleImportBtn" class="btn btn-sm btn-outline-primary">
+              Load Sample Format
+            </button>
           </div>
-
-          <div class="col-12 col-md-6">
-            <label for="communication" class="form-label">Communication</label>
-            <input
-              type="number"
-              class="form-control"
-              id="communication"
-              name="communication"
-              min="0"
-              max="100"
-              step="1"
-              placeholder="Whole number (0 to 100)"
-              required
-            >
+          <p class="small text-muted mb-2">
+            Paste JSON array or CSV lines (<code>id,name,department,cgpa,aptitude,coding,communication</code>) to validate and import in bulk.
+          </p>
+          <div class="mb-3">
+            <label for="bulkImportInput" class="form-label">Student Rows (JSON or CSV)</label>
+            <textarea
+              id="bulkImportInput"
+              class="form-control migration-textarea"
+              placeholder='[{"id":"107","name":"Vikram","department":"CSE","cgpa":11,"aptitude":70,"coding":70,"communication":70}]'
+            ></textarea>
           </div>
-        </div>
+          <button type="button" id="runBulkImportBtn" class="btn btn-primary w-100">Run Bulk Import</button>
 
-        <div class="d-flex flex-wrap gap-2 mt-4">
-          <button type="submit" id="addStudentBtn" class="btn btn-primary">Add Student</button>
-          <button type="reset" id="resetStudentBtn" class="btn btn-outline-secondary">Reset</button>
-        </div>
-      </form>
-    </section>
+          <div id="bulkImportResultWrap" class="mt-3 d-none">
+            <div id="bulkImportSummary" class="fw-semibold mb-2"></div>
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <thead>
+                  <tr>
+                    <th scope="col">Row ID</th>
+                    <th scope="col">Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="bulkRejectedTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
 
     <section class="app-card" aria-labelledby="allStudentsHeading">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
@@ -153,12 +154,7 @@
         </div>
         <div class="student-search-wrap">
           <label for="studentSearch" class="visually-hidden">Search by ID or name</label>
-          <input
-            type="search"
-            id="studentSearch"
-            class="form-control"
-            placeholder="Search by ID or name"
-          >
+          <input type="search" id="studentSearch" class="form-control" placeholder="Search by ID or name">
         </div>
       </div>
 
@@ -170,10 +166,12 @@
               <th scope="col">Name</th>
               <th scope="col">Dept</th>
               <th scope="col">CGPA</th>
-              <th scope="col">Aptitude</th>
-              <th scope="col">Coding</th>
+              <th scope="col">Backlogs</th>
+              <th scope="col">Apt</th>
+              <th scope="col">Cod</th>
               <th scope="col">Comm</th>
-              <th scope="col">Status</th>
+              <th scope="col">10th/12th</th>
+              <th scope="col">Status / Offer</th>
               <th scope="col" class="text-end">Actions</th>
             </tr>
           </thead>
@@ -183,7 +181,7 @@
     </section>
   </main>
 
-  <!-- Edit Student Modal -->
+  <!-- Edit Student Modal (Dynamic sem-to-sem updates + static 10th/12th) -->
   <div class="modal fade" id="editStudentModal" tabindex="-1" aria-labelledby="editStudentModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
@@ -194,33 +192,57 @@
           </div>
           <div class="modal-body">
             <div class="row g-3">
-              <div class="col-12 col-md-6">
+              <div class="col-12 col-md-4">
                 <label for="editStudentId" class="form-label">Student ID (Immutable)</label>
                 <input type="text" class="form-control" id="editStudentId" readonly>
               </div>
-              <div class="col-12 col-md-6">
+              <div class="col-12 col-md-5">
                 <label for="editStudentName" class="form-label">Name</label>
                 <input type="text" class="form-control" id="editStudentName" required>
               </div>
-              <div class="col-12 col-md-6">
+              <div class="col-12 col-md-3">
                 <label for="editDepartment" class="form-label">Department</label>
                 <input type="text" class="form-control" id="editDepartment" list="departmentSuggestions" required>
               </div>
-              <div class="col-12 col-md-6">
+              <div class="col-6 col-md-3">
+                <label for="editCurrentSemester" class="form-label">Semester</label>
+                <input type="number" class="form-control" id="editCurrentSemester" min="1" max="8" step="1">
+              </div>
+              <div class="col-6 col-md-3">
                 <label for="editCgpa" class="form-label">CGPA</label>
                 <input type="number" class="form-control" id="editCgpa" min="0" max="10" step="any" required>
               </div>
-              <div class="col-12 col-md-4">
+              <div class="col-6 col-md-3">
+                <label for="editActiveBacklogs" class="form-label">Active Backlogs</label>
+                <input type="number" class="form-control" id="editActiveBacklogs" min="0" step="1" required>
+              </div>
+              <div class="col-6 col-md-3">
+                <label for="editPlacementStatus" class="form-label">Pool Status</label>
+                <select id="editPlacementStatus" class="form-select">
+                  <option value="ELIGIBLE_POOL">Eligible Pool</option>
+                  <option value="OPTED_OUT">Opted Out</option>
+                  <option value="DEBARRED">Debarred</option>
+                </select>
+              </div>
+              <div class="col-4">
                 <label for="editAptitude" class="form-label">Aptitude</label>
                 <input type="number" class="form-control" id="editAptitude" min="0" max="100" step="1" required>
               </div>
-              <div class="col-12 col-md-4">
+              <div class="col-4">
                 <label for="editCoding" class="form-label">Coding</label>
                 <input type="number" class="form-control" id="editCoding" min="0" max="100" step="1" required>
               </div>
-              <div class="col-12 col-md-4">
+              <div class="col-4">
                 <label for="editCommunication" class="form-label">Communication</label>
                 <input type="number" class="form-control" id="editCommunication" min="0" max="100" step="1" required>
+              </div>
+              <div class="col-6">
+                <label for="editTenthPercent" class="form-label">10th % (Static)</label>
+                <input type="number" class="form-control" id="editTenthPercent" min="0" max="100" step="any">
+              </div>
+              <div class="col-6">
+                <label for="editTwelfthPercent" class="form-label">12th % (Static)</label>
+                <input type="number" class="form-control" id="editTwelfthPercent" min="0" max="100" step="any">
               </div>
             </div>
           </div>
@@ -229,6 +251,32 @@
             <button type="submit" id="saveEditStudentBtn" class="btn btn-primary">Save Changes</button>
           </div>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Audit Trail Modal -->
+  <div class="modal fade" id="auditModal" tabindex="-1" aria-labelledby="auditModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 class="modal-title fs-5" id="auditModalLabel">Audit Trail</h3>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="table-responsive">
+            <table class="table table-sm align-middle">
+              <thead>
+                <tr>
+                  <th scope="col">Time</th>
+                  <th scope="col">Action</th>
+                  <th scope="col">Changes</th>
+                </tr>
+              </thead>
+              <tbody id="auditTableBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -243,17 +291,11 @@
         </div>
         <div class="modal-body">
           <p class="small text-muted mb-2">
-            If your Phase 1 app ran on a different browser origin (port/host), this page cannot read its
-            <code>localStorage</code> directly. Export your Phase 1 JSON and paste it below to import via
-            <code>POST /api/v1/import</code>. Legacy browser data is never deleted automatically.
+            Paste your Phase 1 LocalStorage JSON below or load from the current origin to import via <code>POST /api/v1/import</code>.
           </p>
           <div class="mb-3">
             <label for="migrationJsonInput" class="form-label">Migration JSON Payload</label>
-            <textarea
-              id="migrationJsonInput"
-              class="form-control migration-textarea"
-              placeholder='{"students": [...], "shortlistedStudentIds": [], "shortlistLimit": null}'
-            ></textarea>
+            <textarea id="migrationJsonInput" class="form-control migration-textarea"></textarea>
           </div>
           <div id="migrationResultBox" class="small"></div>
         </div>

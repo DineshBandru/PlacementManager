@@ -3,132 +3,272 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>PlacementManager | Eligibility & Shortlisting</title>
+  <title>PlacementManager | Drives &amp; Shortlisting</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
-  <link rel="stylesheet" href="css/dashboard.css?v=1">
-  <link rel="stylesheet" href="css/shortlist.css?v=1">
+  <link rel="stylesheet" href="css/dashboard.css?v=2">
+  <link rel="stylesheet" href="css/shortlist.css?v=3">
 </head>
 <body class="shortlist-page" data-page="shortlist">
   <div id="app-navbar"></div>
-  
-  <main class="app-container">
-    <h1 class="page-title">Eligibility & Shortlisting</h1>
-    <p class="page-subtitle">Review eligible candidates and manually shortlist students</p>
-    
-    <div id="pageMessage" role="status" aria-live="polite"></div>
 
-    <!-- Search and Shortlist Limit Controls -->
-    <div class="app-card mb-3">
-      <div class="row g-3 align-items-end">
-        <div class="col-12 col-md-6">
-          <label for="shortlistSearch" class="form-label">Search</label>
-          <input 
-            type="search" 
-            class="form-control" 
-            id="shortlistSearch" 
-            placeholder="Search by ID or name"
+  <main class="app-container">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+      <div>
+        <h1 class="page-title mb-1">Drives &amp; Priority Shortlisting</h1>
+        <p class="page-subtitle mb-0">Manage placement drives, inspect per-company eligibility side-by-side, and run conflict-free seat allocation.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-primary" id="addCompanyBtn">+ Add Company Drive</button>
+        <button type="button" class="btn btn-primary" id="allocateNowBtn">Run Priority Allocation</button>
+      </div>
+    </div>
+
+    <div id="pageMessage" class="mb-3" role="status" aria-live="polite"></div>
+
+    <!-- Toolbar + Workspace Tabs -->
+    <div class="app-card mb-3 py-3">
+      <div class="row g-3 align-items-center">
+        <div class="col-12 col-md-5">
+          <label for="shortlistSearch" class="visually-hidden">Search Candidates</label>
+          <input
+            type="search"
+            class="form-control"
+            id="shortlistSearch"
+            placeholder="Search candidates by ID or name..."
             aria-label="Search students by ID or name">
         </div>
-        <div class="col-12 col-md-6">
-          <form id="shortlistLimitForm" class="d-flex gap-2">
-            <div class="flex-grow-1">
-              <label for="shortlistLimit" class="form-label">Maximum Shortlist</label>
-              <input 
-                type="number" 
-                class="form-control" 
-                id="shortlistLimit" 
-                placeholder="Leave blank for unlimited"
-                min="1"
-                step="1"
-                aria-label="Maximum shortlist capacity">
-            </div>
-            <div class="align-self-end">
-              <button type="submit" class="btn btn-primary" id="applyLimitBtn">Apply</button>
-            </div>
-          </form>
+        <div class="col-12 col-md-7 d-flex flex-wrap align-items-center justify-content-md-end gap-3">
+          <div class="text-md-end">
+            <small class="text-muted d-block">Total Seats Filled</small>
+            <strong class="fs-6 text-primary"><span id="shortlistCount">0 / 0</span></strong>
+          </div>
+          <ul class="nav nav-pills shortlist-tabs" id="shortlistWorkspaceTabs" role="tablist">
+            <li class="nav-item" role="presentation">
+              <button
+                class="nav-link active"
+                id="drives-preview-tab"
+                data-bs-toggle="pill"
+                data-bs-target="#drives-preview-pane"
+                type="button"
+                role="tab"
+                aria-controls="drives-preview-pane"
+                aria-selected="true">
+                Drives &amp; Live Preview
+              </button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button
+                class="nav-link"
+                id="allocations-tab"
+                data-bs-toggle="pill"
+                data-bs-target="#allocations-pane"
+                type="button"
+                role="tab"
+                aria-controls="allocations-pane"
+                aria-selected="false">
+                Allocated Shortlists <span id="allocatedTabBadge" class="badge bg-light text-primary ms-1">0</span>
+              </button>
+            </li>
+          </ul>
         </div>
       </div>
-      <div class="mt-3">
-        <strong>Shortlisted: <span id="shortlistCount">0 / Unlimited</span></strong>
+    </div>
+
+    <!-- Tab Content -->
+    <div class="tab-content" id="shortlistWorkspaceContent">
+      <!-- TAB 1: Side-by-Side Drives List + Instant Preview -->
+      <div class="tab-pane fade show active" id="drives-preview-pane" role="tabpanel" aria-labelledby="drives-preview-tab">
+        <div class="row g-3 align-items-start">
+          <!-- Left: Compact Company Drives List -->
+          <div class="col-12 col-xl-5">
+            <section class="app-card drives-sidebar-card">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="section-title mb-0">COMPANY DRIVES</h2>
+                <span class="small text-muted" id="companyDrivesCount">0 drives</span>
+              </div>
+              <div id="companyDrivesGrid" class="drives-list-scroll d-flex flex-column gap-2"></div>
+            </section>
+          </div>
+
+          <!-- Right: Live Eligibility Preview (Always Visible Next to Drives!) -->
+          <div class="col-12 col-xl-7">
+            <section class="app-card mb-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                  <h2 id="eligiblePreviewHeading" class="section-title mb-1">ELIGIBLE STUDENTS — RANKED</h2>
+                  <p id="eligiblePreviewSubtitle" class="small text-muted mb-0">Select any company on the left to inspect ranked candidates.</p>
+                </div>
+                <span class="status-badge badge-eligible" id="previewEligibleCount">0 eligible</span>
+              </div>
+              <div class="table-responsive preview-table-scroll">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>Rank</th>
+                      <th>ID</th>
+                      <th>Name</th>
+                      <th>Dept</th>
+                      <th>CGPA</th>
+                      <th>Score</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="eligibleTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="app-card">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="section-title mb-0">NOT ELIGIBLE STUDENTS</h2>
+                <span class="status-badge badge-ineligible" id="previewIneligibleCount">0 ineligible</span>
+              </div>
+              <div class="table-responsive preview-table-scroll">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Name</th>
+                      <th>Dept</th>
+                      <th>Reason(s)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rejectedTableBody"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Allocated Shortlists by Company -->
+      <div class="tab-pane fade" id="allocations-pane" role="tabpanel" aria-labelledby="allocations-tab">
+        <section id="allocatedTablesContainer" class="row g-3"></section>
       </div>
     </div>
 
-    <!-- Eligible Students Table -->
-    <div class="app-card mb-3">
-      <h2 class="section-title mb-3">ELIGIBLE STUDENTS — RANKED</h2>
-      <div class="table-responsive">
-        <table class="table table-hover">
-          <thead>
-            <tr>
-              <th>Rank</th>
-              <th>ID</th>
-              <th>Name</th>
-              <th>Department</th>
-              <th>Score</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="eligibleTableBody">
-            <!-- Eligible students will be rendered here -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Not Eligible Students Table -->
-    <div class="app-card mb-3">
-      <h2 class="section-title mb-3">NOT ELIGIBLE STUDENTS</h2>
-      <div class="table-responsive">
-        <table class="table table-hover">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Name</th>
-              <th>Department</th>
-              <th>Reason(s)</th>
-            </tr>
-          </thead>
-          <tbody id="rejectedTableBody">
-            <!-- Ineligible students will be rendered here -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Shortlisted Students Table -->
-    <div class="app-card mb-3">
-      <h2 class="section-title mb-3">SHORTLISTED STUDENTS</h2>
-      <div class="table-responsive">
-        <table class="table table-hover">
-          <thead>
-            <tr>
-              <th>Shortlist Rank</th>
-              <th>ID</th>
-              <th>Name</th>
-              <th>Department</th>
-              <th>Score</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody id="shortlistedTableBody">
-            <!-- Shortlisted students will be rendered here -->
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Navigation Buttons -->
-    <div class="d-flex gap-2 justify-content-center">
+    <div class="d-flex gap-2 justify-content-center mt-4">
       <a href="index.html" class="btn btn-outline-secondary">Back to Dashboard</a>
       <a href="students.html" class="btn btn-outline-secondary">Manage Students</a>
     </div>
-
   </main>
-  
+
+  <!-- Add / Edit Company Drive Modal -->
+  <div class="modal fade" id="companyModal" tabindex="-1" aria-labelledby="companyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <form id="companyForm" novalidate>
+          <div class="modal-header">
+            <h3 class="modal-title fs-5" id="companyModalLabel">Add Company Drive</h3>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="companyEditKey">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <label for="compCode" class="form-label">Company Code</label>
+                <input type="text" class="form-control" id="compCode" placeholder="e.g. AMAZON_SDE" required>
+              </div>
+              <div class="col-md-4">
+                <label for="compName" class="form-label">Company Name</label>
+                <input type="text" class="form-control" id="compName" placeholder="e.g. Amazon" required>
+              </div>
+              <div class="col-md-4">
+                <label for="compRole" class="form-label">Role</label>
+                <input type="text" class="form-control" id="compRole" value="Software Engineer">
+              </div>
+              <div class="col-md-3">
+                <label for="compSeats" class="form-label">Seats</label>
+                <input type="number" min="1" step="1" class="form-control" id="compSeats" value="2" required>
+              </div>
+              <div class="col-md-3">
+                <label for="compPriority" class="form-label">Priority (1 = First)</label>
+                <input type="number" min="1" step="1" class="form-control" id="compPriority" value="3" required>
+              </div>
+              <div class="col-md-3">
+                <label for="compCtc" class="form-label">CTC (LPA)</label>
+                <input type="number" min="0" step="any" class="form-control" id="compCtc" value="10">
+              </div>
+              <div class="col-md-3">
+                <label for="compLocation" class="form-label">Location</label>
+                <input type="text" class="form-control" id="compLocation" placeholder="e.g. Hyderabad" value="Hyderabad">
+              </div>
+              <div class="col-md-3">
+                <label for="compWorkMode" class="form-label">Work Mode</label>
+                <select class="form-select" id="compWorkMode">
+                  <option value="HYBRID" selected>Hybrid</option>
+                  <option value="ONSITE">Onsite</option>
+                  <option value="REMOTE">Remote</option>
+                </select>
+              </div>
+              <div class="col-md-3">
+                <label for="compDate" class="form-label">Drive Date</label>
+                <input type="date" class="form-control" id="compDate" value="2026-12-17">
+              </div>
+
+              <div class="col-12"><hr class="my-1"><strong class="small text-uppercase text-muted">Eligibility Criteria</strong></div>
+              <div class="col-md-3">
+                <label for="compMinCgpa" class="form-label">Min CGPA</label>
+                <input type="number" min="0" max="10" step="any" class="form-control" id="compMinCgpa" value="7.0" required>
+              </div>
+              <div class="col-md-3">
+                <label for="compMinApt" class="form-label">Min Aptitude</label>
+                <input type="number" min="0" max="100" step="1" class="form-control" id="compMinApt" value="60" required>
+              </div>
+              <div class="col-md-3">
+                <label for="compMinCod" class="form-label">Min Coding</label>
+                <input type="number" min="0" max="100" step="1" class="form-control" id="compMinCod" value="50" required>
+              </div>
+              <div class="col-md-3">
+                <label for="compMinComm" class="form-label">Min Comm</label>
+                <input type="number" min="0" max="100" step="1" class="form-control" id="compMinComm" value="50" required>
+              </div>
+              <div class="col-md-3">
+                <label for="compMaxBacklogs" class="form-label">Max Backlogs</label>
+                <input type="number" min="0" step="1" class="form-control" id="compMaxBacklogs" value="0">
+              </div>
+              <div class="col-md-3">
+                <label for="compMinTenth" class="form-label">Min 10th %</label>
+                <input type="number" min="0" max="100" step="any" class="form-control" id="compMinTenth" value="60">
+              </div>
+              <div class="col-md-3">
+                <label for="compMinTwelfth" class="form-label">Min 12th %</label>
+                <input type="number" min="0" max="100" step="any" class="form-control" id="compMinTwelfth" value="60">
+              </div>
+              <div class="col-md-3">
+                <label for="compAllowedDepts" class="form-label">Allowed Depts</label>
+                <input type="text" class="form-control" id="compAllowedDepts" placeholder="CSE, IT (blank=all)">
+              </div>
+
+              <div class="col-12"><hr class="my-1"><strong class="small text-uppercase text-muted">Score Weights (Sum = 1.0)</strong></div>
+              <div class="col-md-4">
+                <label for="compWeightApt" class="form-label">Aptitude Weight</label>
+                <input type="number" min="0" max="1" step="0.05" class="form-control" id="compWeightApt" value="0.3" required>
+              </div>
+              <div class="col-md-4">
+                <label for="compWeightCod" class="form-label">Coding Weight</label>
+                <input type="number" min="0" max="1" step="0.05" class="form-control" id="compWeightCod" value="0.4" required>
+              </div>
+              <div class="col-md-4">
+                <label for="compWeightComm" class="form-label">Comm Weight</label>
+                <input type="number" min="0" max="1" step="0.05" class="form-control" id="compWeightComm" value="0.3" required>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Company</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <div id="app-footer"></div>
-  
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="js/dashboard.js?v=1"></script>
-  <script src="js/shortlist.js?v=1"></script>
+  <script src="js/api.js?v=2"></script>
+  <script src="js/dashboard.js?v=2"></script>
+  <script src="js/shortlist.js?v=3"></script>
 </body>
 </html>
