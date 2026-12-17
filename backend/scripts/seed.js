@@ -1,6 +1,9 @@
+"use strict";
+
 require("dotenv").config();
 const mongoose = require("mongoose");
 const Student = require("../models/Student");
+const ShortlistState = require("../models/ShortlistState");
 
 const SAMPLE_STUDENTS = [
   { id: "101", name: "Rahul", department: "CSE", cgpa: 8.5, aptitude: 80, coding: 90, communication: 75, isDeleted: false },
@@ -21,11 +24,9 @@ async function seed() {
   const db = mongoose.connection.db;
 
   try {
-    // Reset only authorized challenge collections.
     const collectionsToClear = [
       "students",
       "shortliststates",
-      "shortlists",
       "auditlogs",
       "idempotencykeys"
     ];
@@ -41,23 +42,19 @@ async function seed() {
     }
 
     await Student.syncIndexes();
+    await ShortlistState.syncIndexes();
     await Student.insertMany(SAMPLE_STUDENTS);
 
-    // Initialize empty shortlist state with limit: null for Developer 3's shortliststates collection.
-    await db.collection("shortliststates").updateOne(
-      { key: "default" },
-      {
-        $set: {
-          key: "default",
-          limit: null,
-          shortlistedStudentIds: [],
-          updatedAt: new Date()
-        }
-      },
-      { upsert: true }
-    );
+    await ShortlistState.create({
+      key: "placement-default",
+      limit: null,
+      studentIds: [],
+      revision: 0,
+      legacyImported: false,
+      isDeleted: false
+    });
 
-    console.log(`Seed complete: inserted ${SAMPLE_STUDENTS.length} sample students and initialized shortlist limit=null.`);
+    console.log(`Seed complete: inserted ${SAMPLE_STUDENTS.length} sample students and initialized shortliststates (limit=null).`);
   } finally {
     await mongoose.disconnect();
   }

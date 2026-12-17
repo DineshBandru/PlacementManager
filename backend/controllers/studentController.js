@@ -1,13 +1,15 @@
+"use strict";
+
 const Student = require("../models/Student");
 const AppError = require("../utils/AppError");
-const asyncHandler = require("../middleware/asyncHandler");
+const asyncHandler = require("../utils/asyncHandler");
 const { sendSuccess } = require("../utils/response");
-const { runMutation } = require("../utils/runMutation");
-const { writeAudit } = require("../utils/writeAudit");
+const { runMutation } = require("../services/mutationService");
+const { writeAudit } = require("../services/auditService");
+const { getEligibility, calculateScore } = require("../services/eligibilityService");
 const {
-  getEligibility,
-  calculateScore,
-  reconcileStudent
+  reconcileStudent,
+  getOrCreateShortlistState
 } = require("../services/shortlistService");
 
 function escapeRegex(input) {
@@ -51,7 +53,7 @@ const getStudentById = asyncHandler(async (req, res) => {
   const student = await Student.findOne({ id, isDeleted: false }).lean();
 
   if (!student) {
-    throw new AppError(404, "NOT_FOUND", `Student with ID '${id}' not found.`);
+    throw new AppError(`Student with ID '${id}' not found.`, 404, "NOT_FOUND");
   }
 
   return sendSuccess(res, attachComputedEligibility(student), 200);
@@ -63,33 +65,34 @@ const getStudentById = asyncHandler(async (req, res) => {
 const createStudent = asyncHandler(async (req, res) => {
   const payload = req.validatedStudent;
 
-  const created = await runMutation(req, async ({ session }) => {
+  const { statusCode, body } = await runMutation(req, async ({ session }) => {
     const existing = await Student.findOne({ id: payload.id, isDeleted: false })
       .session(session)
       .lean();
 
     if (existing) {
-      throw new AppError(409, "DUPLICATE", `Student ID '${payload.id}' already exists.`);
+      throw new AppError(`Student ID '${payload.id}' already exists.`, 409, "DUPLICATE");
     }
 
     const [doc] = await Student.create([{ ...payload, isDeleted: false }], { session });
     const plain = doc.toObject();
 
-    await writeAudit(
-      {
-        collection: "students",
-        recordId: plain.id,
-        action: "CREATE",
-        oldValue: null,
-        newValue: plain
-      },
-      { session }
-    );
+    await writeAudit({
+      collection: "students",
+      recordId: plain._id,
+      action: "CREATE",
+      oldValue: null,
+      newValue: plain,
+      session
+    });
 
-    return attachComputedEligibility(plain);
+    return {
+      statusCode: 201,
+      data: attachComputedEligibility(plain)
+    };
   });
 
-  return sendSuccess(res, created, 201);
+  return res.status(statusCode).json(body);
 });
 
 /**
@@ -99,10 +102,10 @@ const updateStudent = asyncHandler(async (req, res) => {
   const id = String(req.params.id ?? "").trim();
   const updates = req.validatedStudentUpdate;
 
-  const updated = await runMutation(req, async ({ session }) => {
+  const { statusCode, body } = await runMutation(req, async ({ session }) => {
     const existing = await Student.findOne({ id, isDeleted: false }).session(session);
     if (!existing) {
-      throw new AppError(404, "NOT_FOUND", `Student with ID '${id}' not found.`);
+      throw new AppError(`Student with ID '${id}' not found.`, 404, "NOT_FOUND");
     }
 
     const oldValue = existing.toObject();
@@ -115,24 +118,36 @@ const updateStudent = asyncHandler(async (req, res) => {
     );
 
     if (affectsEligibilityOrScore) {
-      await reconcileStudent(id, { session });
+      const reconcileResult = await reconcileStudent(id, { session });
+      if (reconcileResult && reconcileResult.action === "removed") {
+        const state = await getOrCreateShortlistState({ session });
+        await writeAudit({
+          collection: "shortliststates",
+          recordId: state._id,
+          action: "UPDATE",
+          oldValue: { removedStudentId: id },
+          newValue: reconcileResult,
+          session
+        });
+      }
     }
 
-    await writeAudit(
-      {
-        collection: "students",
-        recordId: id,
-        action: "UPDATE",
-        oldValue,
-        newValue
-      },
-      { session }
-    );
+    await writeAudit({
+      collection: "students",
+      recordId: newValue._id,
+      action: "UPDATE",
+      oldValue,
+      newValue,
+      session
+    });
 
-    return attachComputedEligibility(newValue);
+    return {
+      statusCode: 200,
+      data: attachComputedEligibility(newValue)
+    };
   });
 
-  return sendSuccess(res, updated, 200);
+  return res.status(statusCode).json(body);
 });
 
 /**
@@ -141,10 +156,10 @@ const updateStudent = asyncHandler(async (req, res) => {
 const deleteStudent = asyncHandler(async (req, res) => {
   const id = String(req.params.id ?? "").trim();
 
-  const deleted = await runMutation(req, async ({ session }) => {
+  const { statusCode, body } = await runMutation(req, async ({ session }) => {
     const existing = await Student.findOne({ id, isDeleted: false }).session(session).lean();
     if (!existing) {
-      throw new AppError(404, "NOT_FOUND", `Student with ID '${id}' not found.`);
+      throw new AppError(`Student with ID '${id}' not found.`, 404, "NOT_FOUND");
     }
 
     const updatedDoc = await Student.findOneAndUpdate(
@@ -154,29 +169,41 @@ const deleteStudent = asyncHandler(async (req, res) => {
     ).lean();
 
     if (!updatedDoc) {
-      throw new AppError(404, "NOT_FOUND", `Student with ID '${id}' not found.`);
+      throw new AppError(`Student with ID '${id}' not found.`, 404, "NOT_FOUND");
     }
 
-    await reconcileStudent(id, { session });
+    const reconcileResult = await reconcileStudent(id, { session });
+    if (reconcileResult && reconcileResult.action === "removed") {
+      const state = await getOrCreateShortlistState({ session });
+      await writeAudit({
+        collection: "shortliststates",
+        recordId: state._id,
+        action: "UPDATE",
+        oldValue: { removedStudentId: id },
+        newValue: reconcileResult,
+        session
+      });
+    }
 
-    await writeAudit(
-      {
-        collection: "students",
-        recordId: id,
-        action: "DELETE",
-        oldValue: existing,
-        newValue: updatedDoc
-      },
-      { session }
-    );
+    await writeAudit({
+      collection: "students",
+      recordId: updatedDoc._id,
+      action: "DELETE",
+      oldValue: existing,
+      newValue: updatedDoc,
+      session
+    });
 
     return {
-      id: updatedDoc.id,
-      isDeleted: true
+      statusCode: 200,
+      data: {
+        id: updatedDoc.id,
+        isDeleted: true
+      }
     };
   });
 
-  return sendSuccess(res, deleted, 200);
+  return res.status(statusCode).json(body);
 });
 
 module.exports = {
