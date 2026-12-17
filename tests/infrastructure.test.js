@@ -406,7 +406,7 @@ test("Shared MongoDB eligibility configuration matches Phase 1 criteria", () => 
   const { criteria, eligibilityExpr, scoreExpr } = resolveEligibilityConfig();
   assert.deepEqual(criteria, { cgpa: 7.0, aptitude: 60, coding: 50, communication: 50 });
   assert.ok(Array.isArray(eligibilityExpr.$and));
-  assert.ok(scoreExpr.$divide);
+  assert.ok(scoreExpr.$divide || scoreExpr.$add);
 });
 
 test("Dashboard and department reports build MongoDB aggregation pipelines excluding isDeleted:true", async () => {

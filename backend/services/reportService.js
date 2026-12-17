@@ -35,6 +35,7 @@ function resolveEligibilityConfig() {
   const shared = loadDeveloper3Eligibility();
   const criteria = (shared && (shared.ELIGIBILITY_CRITERIA || shared.CRITERIA)) || DEFAULT_CRITERIA;
 
+  // Build valid MongoDB aggregation ($addFields) expressions from shared criteria
   const eligibilityExpr = (shared && (shared.ELIGIBILITY_EXPR || shared.eligibilityExpression)) || {
     $and: [
       { $gte: ["$cgpa", criteria.cgpa] },
@@ -44,18 +45,25 @@ function resolveEligibilityConfig() {
     ]
   };
 
-  const scoreExpr = (shared && (shared.SCORE_EXPR || shared.scoreExpression)) || {
-    $divide: [
-      {
-        $add: [
-          { $multiply: ["$aptitude", 30] },
-          { $multiply: ["$coding", 40] },
-          { $multiply: ["$communication", 30] }
-        ]
-      },
-      100
-    ]
-  };
+  const sharedScoreExpr =
+    shared && typeof shared.getScoreExpression === "function"
+      ? shared.getScoreExpression()
+      : null;
+
+  const scoreExpr =
+    (shared && (shared.SCORE_EXPR || shared.scoreExpression)) ||
+    sharedScoreExpr || {
+      $divide: [
+        {
+          $add: [
+            { $multiply: ["$aptitude", 30] },
+            { $multiply: ["$coding", 40] },
+            { $multiply: ["$communication", 30] }
+          ]
+        },
+        100
+      ]
+    };
 
   const reasonsExpr = (shared && (shared.REASONS_EXPR || shared.reasonsExpression)) || {
     $concatArrays: [
@@ -136,9 +144,42 @@ async function countShortlistedStudents(mongooseLib = mongoose, eligibilityExpr)
     return flagAgg[0].count;
   }
 
-  // Strategy 2: Separate shortlist collection (shortlists / shortlisted)
+  // Strategy 2: Developer 3 ShortlistState collection (shortliststates) or shortlists collection
   const collections = await db.listCollections({}, { nameOnly: true }).toArray();
   const names = new Set(collections.map((c) => c.name));
+
+  if (names.has("shortliststates")) {
+    const stateCol = db.collection("shortliststates");
+    const stateDoc = await stateCol.findOne({
+      isDeleted: { $ne: true },
+      $or: [{ key: "placement-default" }, { key: "default" }]
+    });
+
+    if (stateDoc) {
+      const ids = Array.isArray(stateDoc.studentIds)
+        ? stateDoc.studentIds
+        : Array.isArray(stateDoc.shortlistedStudentIds)
+          ? stateDoc.shortlistedStudentIds
+          : [];
+      if (ids.length === 0) return 0;
+
+      const matched = await studentsCol
+        .aggregate([
+          {
+            $match: {
+              isDeleted: { $ne: true },
+              $or: [{ id: { $in: ids } }, { studentId: { $in: ids } }]
+            }
+          },
+          { $addFields: { isEligible: eligibilityExpr } },
+          { $match: { isEligible: true } },
+          { $count: "count" }
+        ])
+        .toArray();
+
+      return matched.length > 0 ? matched[0].count : 0;
+    }
+  }
 
   for (const colName of ["shortlists", "shortlisted"]) {
     if (!names.has(colName)) continue;

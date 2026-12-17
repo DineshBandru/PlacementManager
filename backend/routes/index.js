@@ -12,7 +12,10 @@ function loadOptionalRouter(modulePath) {
   try {
     return require(modulePath);
   } catch (error) {
-    if (error && error.code === "MODULE_NOT_FOUND" && error.message.includes(modulePath)) {
+    if (error && error.code === "MODULE_NOT_FOUND") {
+      if (process.env.NODE_ENV !== "test") {
+        console.warn(`[Router] Skipping ${modulePath}: ${error.message}`);
+      }
       return null;
     }
     throw error;
@@ -35,15 +38,20 @@ router.get("/health", (req, res) => {
 router.use("/", dashboardRoutes);
 router.use("/auditlogs", auditRoutes);
 
-// Integration points for Developer 2 (students) and Developer 3 (shortlist)
+// Integration points for Developer 2 (students, import) and Developer 3 (shortlist, eligibility)
 const studentRoutes = loadOptionalRouter("./studentRoutes");
 if (studentRoutes) {
   router.use("/students", studentRoutes);
 }
 
+const importRoutes = loadOptionalRouter("./importRoutes");
+if (importRoutes) {
+  router.use("/import", importRoutes);
+}
+
 const shortlistRoutes = loadOptionalRouter("./shortlistRoutes");
 if (shortlistRoutes) {
-  router.use("/shortlist", shortlistRoutes);
+  router.use("/", shortlistRoutes);
 }
 
 module.exports = router;

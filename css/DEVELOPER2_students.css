@@ -1,0 +1,18 @@
+.students-page .student-form-card {
+  max-width: 960px;
+}
+
+.students-page .student-search-wrap {
+  width: 100%;
+  max-width: 320px;
+}
+
+.students-page #department {
+  text-transform: uppercase;
+}
+
+@media (max-width: 767px) {
+  .students-page .student-search-wrap {
+    max-width: 100%;
+  }
+}
