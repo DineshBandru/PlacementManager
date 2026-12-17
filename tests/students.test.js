@@ -60,6 +60,12 @@ function loadWithMocks(store) {
           results.sort((a, b) => a.id.localeCompare(b.id));
           return this;
         },
+        select() {
+          return this;
+        },
+        session() {
+          return this;
+        },
         lean: async () => results
       };
     },
@@ -163,10 +169,13 @@ function loadWithMocks(store) {
 
   Module._load = function patchedLoad(request, parent, isMain) {
     if (request === "mongoose") {
+      class MockSchema {
+        index() {}
+      }
+      MockSchema.Types = { ObjectId: String, Mixed: Object };
       return {
-        Schema: class {
-          index() {}
-        },
+        Schema: MockSchema,
+        models: {},
         model: () => MockStudent
       };
     }
@@ -212,8 +221,28 @@ function loadWithMocks(store) {
     if (request.endsWith("/models/Student")) {
       return MockStudent;
     }
-    if (request.endsWith("/models/ShortlistState")) {
+    if (request.endsWith("/models/Shortlist")) {
+      return {
+        find: () => ({ lean: async () => [] }),
+        findOne: () => ({ lean: async () => null }),
+        updateMany: async () => ({})
+      };
+    }
+    if (request.endsWith("/models/Company")) {
       return {};
+    }
+    if (request.endsWith("/models/AllocationLock")) {
+      return {};
+    }
+    if (request.endsWith("/models/ShortlistState")) {
+      return {
+        findOne: () => ({
+          session() {
+            return this;
+          },
+          lean: async () => null
+        })
+      };
     }
     return originalLoad.call(this, request, parent, isMain);
   };
@@ -408,4 +437,67 @@ test("explainIndexes summarizeExecution formats executionStats cleanly", () => {
     totalKeysExamined: 2,
     winningPlanStage: "FETCH"
   });
+});
+
+test("bulkImportStudents returns exact Phase 2 rejections and static 10th/12th + activeBacklogs validation", async () => {
+  const store = createMockStore();
+  const { studentController, validateStudent } = loadWithMocks(store);
+
+  await studentController.createStudent(
+    {
+      validatedStudent: {
+        id: "101",
+        name: "Rahul",
+        department: "CSE",
+        cgpa: 8.5,
+        activeBacklogs: 0,
+        aptitude: 80,
+        coding: 90,
+        communication: 75,
+        tenthPercent: 90,
+        twelfthPercent: 88,
+        placementStatus: "ELIGIBLE_POOL"
+      }
+    },
+    createMockRes(),
+    err => {
+      if (err) throw err;
+    }
+  );
+
+  const resImport = createMockRes();
+  await studentController.bulkImportStudents(
+    {
+      body: {
+        students: [
+          { id: "107", name: "Vikram", department: "CSE", cgpa: 11, aptitude: 70, coding: 70, communication: 70 },
+          { id: "101", name: "Anil", department: "ECE", cgpa: 8.0, aptitude: 70, coding: 70, communication: 70 }
+        ]
+      }
+    },
+    resImport,
+    err => {
+      if (err) throw err;
+    }
+  );
+  assert.equal(resImport.statusCode, 200);
+  assert.deepEqual(resImport.body.data, {
+    added: 0,
+    rejected: [
+      { id: "107", reason: "CGPA must be 0 to 10" },
+      { id: "101", reason: "Duplicate student ID" }
+    ]
+  });
+
+  const backlogCheck = validateStudent.normalizeStudentPayload({
+    id: "109",
+    name: "Neha",
+    department: "CSE",
+    cgpa: 8.2,
+    activeBacklogs: -1,
+    aptitude: 75,
+    coding: 75,
+    communication: 75
+  });
+  assert.match(backlogCheck.error, /Active backlogs/);
 });

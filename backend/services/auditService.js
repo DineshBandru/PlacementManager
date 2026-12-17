@@ -2,6 +2,7 @@
 
 const mongoose = require("mongoose");
 const AuditLog = require("../models/AuditLog");
+const Student = require("../models/Student");
 const AppError = require("../utils/AppError");
 
 const VALID_ACTIONS = new Set(["CREATE", "UPDATE", "DELETE"]);
@@ -29,7 +30,6 @@ async function writeAudit({
     throw new AppError("Audit collection name is required.", 400, "VALIDATION_ERROR");
   }
 
-  // Never recursively audit audit-log writes.
   if (collectionName.toLowerCase() === "auditlogs") {
     return null;
   }
@@ -56,17 +56,24 @@ async function writeAudit({
 }
 
 /**
- * Queries audit logs in chronological order, optionally filtered by recordId.
+ * Queries audit logs in chronological order, optionally filtered by ObjectId or natural student ID.
  */
 async function getAuditLogs({ recordId } = {}) {
   const filter = {};
 
   if (recordId !== undefined && recordId !== null && String(recordId).trim() !== "") {
     const normalizedId = String(recordId).trim();
-    if (!isValidObjectId(normalizedId)) {
+    if (isValidObjectId(normalizedId)) {
+      filter.recordId = new mongoose.Types.ObjectId(normalizedId);
+    } else if (/^\d+$/.test(normalizedId)) {
+      const student = await Student.findOne({ id: normalizedId }).select("_id").lean();
+      if (!student) {
+        return [];
+      }
+      filter.recordId = student._id;
+    } else {
       throw new AppError("Invalid recordId identifier.", 400, "VALIDATION_ERROR");
     }
-    filter.recordId = new mongoose.Types.ObjectId(normalizedId);
   }
 
   return AuditLog.find(filter).sort({ time: 1, _id: 1 }).lean();

@@ -54,4 +54,9 @@ if (shortlistRoutes) {
   router.use("/", shortlistRoutes);
 }
 
+const companyRoutes = loadOptionalRouter("./companyRoutes");
+if (companyRoutes) {
+  router.use("/companies", companyRoutes);
+}
+
 module.exports = router;
