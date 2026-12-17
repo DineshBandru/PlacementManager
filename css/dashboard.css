@@ -191,6 +191,7 @@ main { flex: 1; }
 .dashboard-page .stat-icon-blue { background: #DBEAFE; color: #1D4ED8; }
 .dashboard-page .stat-icon-green { background: var(--success-bg); color: var(--success); font-size: 22px; }
 .dashboard-page .stat-icon-red { background: var(--danger-bg); color: var(--danger); font-size: 22px; }
+.dashboard-page .stat-icon-amber { background: var(--warning-bg); color: var(--warning); font-size: 20px; }
 
 .dashboard-page .section-heading {
   display: flex;
