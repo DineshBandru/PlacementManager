@@ -17,6 +17,7 @@ router.delete("/shortlist", shortlistController.clearShortlist);
 
 // Phase 2 Multi-Company Priority Shortlist, Offer Choice & Waitlist Cascade Routes
 router.get("/shortlists", shortlistController.listAllocatedShortlists);
+router.get("/shortlists/export", shortlistController.exportShortlists);
 router.post("/shortlists/allocate", shortlistController.allocateShortlists);
 router.post("/shortlists/drive-shortlist", shortlistController.shortlistForDrive);
 router.patch("/shortlists/:id/offer", shortlistController.markOffer);

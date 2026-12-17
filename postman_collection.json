@@ -1,13 +1,17 @@
 {
   "info": {
     "name": "PlacementManager Phase 2 API",
-    "description": "Campus Placement Shortlisting Full-Stack API (Phase 2 Part B + Superset-grade rules)",
+    "description": "Campus Placement Eligibility, Multi-Company Drives, Multi-Stage Offer Choice & Waitlist Cascade API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
       "key": "baseUrl",
       "value": "http://localhost:3000/api/v1"
+    },
+    {
+      "key": "shortlistEntryId",
+      "value": ""
     }
   ],
   "item": [
@@ -20,16 +24,20 @@
       "request": { "method": "GET", "url": "{{baseUrl}}/students" }
     },
     {
+      "name": "Students - Get One",
+      "request": { "method": "GET", "url": "{{baseUrl}}/students/101" }
+    },
+    {
       "name": "Students - Create (with Idempotency-Key)",
       "request": {
         "method": "POST",
         "header": [
           { "key": "Content-Type", "value": "application/json" },
-          { "key": "Idempotency-Key", "value": "create-student-108-v1" }
+          { "key": "Idempotency-Key", "value": "create-student-119-v1" }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"id\": \"108\",\n  \"name\": \"Divya\",\n  \"department\": \"CSE\",\n  \"currentSemester\": 7,\n  \"cgpa\": 8.6,\n  \"activeBacklogs\": 0,\n  \"aptitude\": 82,\n  \"coding\": 88,\n  \"communication\": 80,\n  \"tenthPercent\": 92,\n  \"twelfthPercent\": 90,\n  \"placementStatus\": \"ELIGIBLE_POOL\"\n}"
+          "raw": "{\n  \"id\": \"119\",\n  \"name\": \"Kavya\",\n  \"department\": \"CSE\",\n  \"currentSemester\": 7,\n  \"cgpa\": 8.6,\n  \"activeBacklogs\": 0,\n  \"aptitude\": 82,\n  \"coding\": 88,\n  \"communication\": 80,\n  \"tenthPercent\": 92,\n  \"twelfthPercent\": 90,\n  \"placementStatus\": \"ELIGIBLE_POOL\",\n  \"preferredLocations\": [\"Hyderabad\", \"Bengaluru\"]\n}"
         },
         "url": "{{baseUrl}}/students"
       }
@@ -41,20 +49,23 @@
         "header": [{ "key": "Content-Type", "value": "application/json" }],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"currentSemester\": 8,\n  \"cgpa\": 8.8,\n  \"activeBacklogs\": 0\n}"
+          "raw": "{\n  \"currentSemester\": 8,\n  \"cgpa\": 8.8,\n  \"activeBacklogs\": 0,\n  \"preferredLocations\": [\"Hyderabad\"]\n}"
         },
         "url": "{{baseUrl}}/students/101"
       }
     },
     {
       "name": "Students - Soft Delete",
-      "request": { "method": "DELETE", "url": "{{baseUrl}}/students/108" }
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/students/119" }
     },
     {
-      "name": "Students - Bulk Import (Step 2 Expected Rejections)",
+      "name": "Students - Bulk Import (Partial Rejection)",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "bulk-import-demo-v1" }
+        ],
         "body": {
           "mode": "raw",
           "raw": "{\n  \"students\": [\n    { \"id\": \"107\", \"name\": \"Vikram\", \"department\": \"CSE\", \"cgpa\": 11, \"aptitude\": 70, \"coding\": 70, \"communication\": 70 },\n    { \"id\": \"101\", \"name\": \"Anil\", \"department\": \"ECE\", \"cgpa\": 8.0, \"aptitude\": 70, \"coding\": 70, \"communication\": 70 }\n  ]\n}"
@@ -63,32 +74,159 @@
       }
     },
     {
+      "name": "Migration - Phase 1 LocalStorage Import",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"students\": [],\n  \"shortlistedStudentIds\": [],\n  \"shortlistLimit\": null\n}"
+        },
+        "url": "{{baseUrl}}/import"
+      }
+    },
+    {
       "name": "Companies - List All",
       "request": { "method": "GET", "url": "{{baseUrl}}/companies" }
     },
     {
-      "name": "Companies - Eligible Ranked Preview (COMP_B)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/companies/COMP_B/eligible" }
-    },
-    {
-      "name": "Shortlists - Allocate (Step 1: Company B then Company A)",
+      "name": "Companies - Create Drive (Location + Time Slot)",
       "request": {
         "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "create-comp-google-v1" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"companyCode\": \"GOOGLE\",\n  \"name\": \"Google\",\n  \"role\": \"SWE\",\n  \"location\": \"Hyderabad\",\n  \"workMode\": \"HYBRID\",\n  \"ctcLpa\": 24,\n  \"driveDate\": \"2026-12-17\",\n  \"timeSlot\": \"11:00-14:00\",\n  \"seats\": 2,\n  \"priority\": 1,\n  \"criteria\": { \"cgpa\": 8.0, \"aptitude\": 75, \"coding\": 80, \"communication\": 70, \"maxBacklogs\": 0, \"minTenth\": 75, \"minTwelfth\": 75, \"allowedDepartments\": [\"CSE\", \"IT\", \"CSM\"] },\n  \"weights\": { \"aptitude\": 0.3, \"coding\": 0.5, \"communication\": 0.2 }\n}"
+        },
+        "url": "{{baseUrl}}/companies"
+      }
+    },
+    {
+      "name": "Companies - Update Drive",
+      "request": {
+        "method": "PATCH",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"location\": \"Hyderabad\",\n  \"workMode\": \"HYBRID\",\n  \"seats\": 2\n}"
+        },
+        "url": "{{baseUrl}}/companies/MICROSOFT"
+      }
+    },
+    {
+      "name": "Companies - Eligible Ranked Preview",
+      "request": { "method": "GET", "url": "{{baseUrl}}/companies/MICROSOFT/eligible" }
+    },
+    {
+      "name": "Companies - Export Eligible / Shortlisted CSV",
+      "request": { "method": "GET", "url": "{{baseUrl}}/companies/MICROSOFT/export?type=eligible" }
+    },
+    {
+      "name": "Companies - Soft Delete Drive",
+      "request": { "method": "DELETE", "url": "{{baseUrl}}/companies/GOOGLE" }
+    },
+    {
+      "name": "Shortlists - Get Multi-Company State & Clashes",
+      "request": { "method": "GET", "url": "{{baseUrl}}/shortlists" }
+    },
+    {
+      "name": "Shortlists - Export All Shortlists CSV",
+      "request": { "method": "GET", "url": "{{baseUrl}}/shortlists/export" }
+    },
+    {
+      "name": "Shortlists - Priority Allocate (All Companies)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "allocate-v1" }
+        ],
         "body": { "mode": "raw", "raw": "{}" },
         "url": "{{baseUrl}}/shortlists/allocate"
       }
     },
     {
-      "name": "Shortlists - Get Current Allocations",
-      "request": { "method": "GET", "url": "{{baseUrl}}/shortlists" }
+      "name": "Shortlists - Shortlist Eligible for Drive Interview",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Idempotency-Key", "value": "drive-shortlist-ms-v1" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"companyCode\": \"MICROSOFT\",\n  \"allowDreamUpgrade\": false\n}"
+        },
+        "url": "{{baseUrl}}/shortlists/drive-shortlist"
+      }
     },
     {
-      "name": "Reports - Department Eligibility & Avg Score",
+      "name": "Shortlists - Mark Candidate OFFERED",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": "{{baseUrl}}/shortlists/{{shortlistEntryId}}/offer"
+      }
+    },
+    {
+      "name": "Shortlists - Student Accepts Offer (Auto-Declines Others & Promotes Waitlist)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"allowDreamUpgrade\": false\n}"
+        },
+        "url": "{{baseUrl}}/shortlists/{{shortlistEntryId}}/accept"
+      }
+    },
+    {
+      "name": "Shortlists - Student Declines Offer (Location/Role + Auto-Promote Waitlist)",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Location preference: prefers Hyderabad\"\n}"
+        },
+        "url": "{{baseUrl}}/shortlists/{{shortlistEntryId}}/decline"
+      }
+    },
+    {
+      "name": "Shortlists - Company Rejects Candidate in Interview",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Did not clear technical round\"\n}"
+        },
+        "url": "{{baseUrl}}/shortlists/{{shortlistEntryId}}/reject"
+      }
+    },
+    {
+      "name": "Shortlists - Withdraw Offer & Promote Waitlist",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{}" },
+        "url": "{{baseUrl}}/shortlists/{{shortlistEntryId}}/withdraw"
+      }
+    },
+    {
+      "name": "Dashboard - Analytics Snapshot",
+      "request": { "method": "GET", "url": "{{baseUrl}}/dashboard" }
+    },
+    {
+      "name": "Reports - Department Eligibility & Avg Score (Aggregation)",
       "request": { "method": "GET", "url": "{{baseUrl}}/reports/departments" }
     },
     {
-      "name": "Audit Logs - By Student ID",
+      "name": "Audit Logs - By Student ID or ObjectId",
       "request": { "method": "GET", "url": "{{baseUrl}}/auditlogs?recordId=101" }
     }
   ]

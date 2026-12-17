@@ -219,14 +219,25 @@ function renderAllocationCards(shortlistsData) {
     title.textContent = `${company.name} (${selected.length} / ${company.seats} seats)`;
     const sub = document.createElement("p");
     sub.className = "section-subtitle mb-0";
-    sub.textContent = `Priority #${company.priority} · ${company.role || "Software Engineer"} · ${company.ctcLpa || 0} LPA`;
+    sub.textContent = `Priority #${company.priority} · ${company.role || "Software Engineer"} · ${company.location || "Hyderabad"} (${company.workMode || "HYBRID"}) · ${company.ctcLpa || 0} LPA`;
     left.append(title, sub);
 
     const badge = document.createElement("span");
     badge.className = "section-count";
     badge.textContent = selected.length >= company.seats ? "Filled" : "Open";
 
-    heading.append(left, badge);
+    const exportBtn = document.createElement("button");
+    exportBtn.type = "button";
+    exportBtn.className = "btn btn-sm btn-outline-primary";
+    exportBtn.dataset.action = "export-alloc-csv";
+    exportBtn.dataset.code = company.companyCode;
+    exportBtn.textContent = "Export CSV";
+
+    const rightControls = document.createElement("div");
+    rightControls.className = "d-flex align-items-center gap-2";
+    rightControls.append(badge, exportBtn);
+
+    heading.append(left, rightControls);
     card.appendChild(heading);
 
     const wrap = document.createElement("div");
@@ -272,8 +283,12 @@ function renderAllocationCards(shortlistsData) {
 
         const statusCell = document.createElement("td");
         const statusBadge = document.createElement("span");
-        statusBadge.className = "status-badge badge-eligible";
-        statusBadge.textContent = "Selected";
+        const rawStatus = item.status || "SELECTED";
+        statusBadge.className =
+          rawStatus === "ACCEPTED" || rawStatus === "SELECTED"
+            ? "status-badge badge-eligible"
+            : "status-badge badge-warning";
+        statusBadge.textContent = rawStatus;
         statusCell.appendChild(statusBadge);
 
         row.append(rankCell, idCell, nameCell, deptCell, scoreCell, statusCell);
@@ -520,6 +535,58 @@ async function renderDashboard() {
             showMessage(err.message || "Allocation failed.", "danger");
           } finally {
             allocateBtn.disabled = false;
+          }
+        });
+      }
+
+      const exportRankedBtn = document.getElementById("exportRankedCsvBtn");
+      if (exportRankedBtn) {
+        exportRankedBtn.addEventListener("click", async () => {
+          if (!selectedDashboardCompanyCode) {
+            showMessage("Select a company drive first to export its ranked list.", "warning");
+            return;
+          }
+          try {
+            const filename = await window.api.download(
+              `/api/v1/companies/${encodeURIComponent(selectedDashboardCompanyCode)}/export?type=eligible`,
+              `${selectedDashboardCompanyCode.toLowerCase()}-eligible-candidates.csv`
+            );
+            showMessage(`Downloaded ${filename}.`, "success");
+          } catch (err) {
+            showMessage(err.message || "Unable to export ranked candidates.", "danger");
+          }
+        });
+      }
+
+      const exportDeptBtn = document.getElementById("exportDeptCsvBtn");
+      if (exportDeptBtn) {
+        exportDeptBtn.addEventListener("click", async () => {
+          try {
+            const filename = await window.api.download(
+              "/api/v1/reports/departments/export",
+              "department-eligibility-report.csv"
+            );
+            showMessage(`Downloaded ${filename}.`, "success");
+          } catch (err) {
+            showMessage(err.message || "Unable to export department report.", "danger");
+          }
+        });
+      }
+
+      const allocContainer = document.getElementById("companyAllocationsContainer");
+      if (allocContainer) {
+        allocContainer.addEventListener("click", async (event) => {
+          const btn = event.target.closest('button[data-action="export-alloc-csv"]');
+          if (!btn) return;
+          const code = btn.dataset.code;
+          try {
+            const filename = await window.api.download(
+              `/api/v1/companies/${encodeURIComponent(code)}/export?type=shortlisted`,
+              `${code.toLowerCase()}-shortlist.csv`
+            );
+            showMessage(`Downloaded ${filename}.`, "success");
+          } catch (err) {
+            showMessage(err.message || "Unable to export company shortlist.", "danger");
           }
         });
       }

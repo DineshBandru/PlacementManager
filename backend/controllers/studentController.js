@@ -13,39 +13,71 @@ const {
   reconcileStudent,
   getOrCreateShortlistState
 } = require("../services/shortlistService");
+const { promoteNextWaitlistedCandidate } = require("./shortlistController");
+
+const FINAL_PLACED_STATUSES = new Set(["SELECTED", "ACCEPTED"]);
+const OCCUPIED_SEAT_STATUSES = new Set(["SELECTED", "ACCEPTED", "OFFERED"]);
 
 function escapeRegex(input) {
   return String(input).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function attachComputedEligibility(studentDoc, offer = null) {
+function attachComputedEligibility(studentDoc, offerInfo = null) {
   const eligibility = getEligibility(studentDoc);
   const score = eligibility.eligible ? calculateScore(studentDoc) : null;
+  const primaryOffer = offerInfo && offerInfo.offer ? offerInfo.offer : null;
   return {
     ...studentDoc,
     eligible: eligibility.eligible,
     reasons: eligibility.reasons,
     score,
-    offer: offer
+    offer: primaryOffer
       ? {
-          shortlistId: offer._id,
-          companyCode: offer.companyCode,
-          companyName: offer.companyName,
-          rank: offer.rank,
-          score: offer.score
+          shortlistId: primaryOffer._id,
+          companyCode: primaryOffer.companyCode,
+          companyName: primaryOffer.companyName,
+          location: primaryOffer.location || null,
+          status: primaryOffer.status,
+          rank: primaryOffer.rank,
+          score: primaryOffer.score
         }
-      : null
+      : null,
+    activeOffers: offerInfo ? offerInfo.activeOffers : [],
+    shortlistedCount: offerInfo ? offerInfo.shortlistedCount : 0
   };
 }
 
 async function getActiveOffersMap() {
   const allocDoc = await ShortlistState.findOne({ key: "allocations", isDeleted: false }).lean();
   const items = Array.isArray(allocDoc?.metadata?.items) ? allocDoc.metadata.items : [];
-  return new Map(
-    items
-      .filter(i => !i.isDeleted && ["SELECTED", "ACCEPTED", "OFFERED"].includes(i.status))
-      .map(i => [i.studentId, i])
-  );
+  const byStudent = new Map();
+
+  for (const item of items) {
+    if (item.isDeleted) continue;
+    if (!byStudent.has(item.studentId)) {
+      byStudent.set(item.studentId, { offer: null, activeOffers: [], shortlistedCount: 0 });
+    }
+    const bucket = byStudent.get(item.studentId);
+
+    if (OCCUPIED_SEAT_STATUSES.has(item.status)) {
+      bucket.activeOffers.push({
+        shortlistId: item._id,
+        companyCode: item.companyCode,
+        companyName: item.companyName,
+        location: item.location || null,
+        status: item.status,
+        rank: item.rank,
+        score: item.score
+      });
+      if (!bucket.offer || FINAL_PLACED_STATUSES.has(item.status)) {
+        bucket.offer = item;
+      }
+    } else if (item.status === "SHORTLISTED") {
+      bucket.shortlistedCount += 1;
+    }
+  }
+
+  return byStudent;
 }
 
 const listStudents = asyncHandler(async (req, res) => {
@@ -185,11 +217,86 @@ const deleteStudent = asyncHandler(async (req, res) => {
 
     const allocDoc = await ShortlistState.findOne({ key: "allocations", isDeleted: false }).session(session);
     if (allocDoc && Array.isArray(allocDoc.metadata?.items)) {
-      allocDoc.metadata = {
-        items: allocDoc.metadata.items.map(i => (i.studentId === id ? { ...i, isDeleted: true } : i))
-      };
-      allocDoc.markModified("metadata");
-      await allocDoc.save({ session });
+      const items = [...allocDoc.metadata.items];
+      const oldItemsSnapshot = JSON.parse(JSON.stringify(items));
+      const vacatedCompanies = new Set();
+      let allocChanged = false;
+
+      for (let i = 0; i < items.length; i++) {
+        if (!items[i].isDeleted && items[i].studentId === id) {
+          if (OCCUPIED_SEAT_STATUSES.has(items[i].status)) {
+            vacatedCompanies.add(items[i].companyCode);
+          }
+          items[i] = {
+            ...items[i],
+            isDeleted: true,
+            status: "WITHDRAWN",
+            reason: "Student soft-deleted"
+          };
+          allocChanged = true;
+        }
+      }
+
+      const promotedList = [];
+      if (vacatedCompanies.size > 0) {
+        const [activeStudents, companyDocs] = await Promise.all([
+          Student.find({ isDeleted: false }).session(session).lean(),
+          typeof ShortlistState.find === "function"
+            ? ShortlistState.find({ key: { $regex: /^company:/ }, isDeleted: false }).session(session).lean()
+            : Promise.resolve([])
+        ]);
+
+        const placedIds = new Set(
+          items.filter(i => !i.isDeleted && FINAL_PLACED_STATUSES.has(i.status)).map(i => i.studentId)
+        );
+        const eligiblePoolIds = new Set(
+          activeStudents
+            .filter(s => s.id !== id && (s.placementStatus || "ELIGIBLE_POOL") === "ELIGIBLE_POOL")
+            .map(s => s.id)
+        );
+        const companySeatMap = new Map(
+          (companyDocs || []).map(c => [c.metadata?.companyCode, Number(c.metadata?.seats || 1)])
+        );
+
+        for (const code of vacatedCompanies) {
+          const seats = companySeatMap.get(code) ?? 1;
+          const occupied = items.filter(
+            i => !i.isDeleted && i.companyCode === code && OCCUPIED_SEAT_STATUSES.has(i.status)
+          ).length;
+
+          if (occupied < seats) {
+            const promoted = promoteNextWaitlistedCandidate(items, code, placedIds, eligiblePoolIds);
+            if (promoted) promotedList.push(promoted);
+          }
+
+          const occupiedAfter = items.filter(
+            i => !i.isDeleted && i.companyCode === code && OCCUPIED_SEAT_STATUSES.has(i.status)
+          ).length;
+          if (occupiedAfter < seats && typeof ShortlistState.updateOne === "function") {
+            await ShortlistState.updateOne(
+              { key: `company:${code}`, isDeleted: false },
+              { $set: { "metadata.status": "OPEN" } },
+              { session }
+            );
+          }
+        }
+      }
+
+      if (allocChanged) {
+        allocDoc.metadata = { items };
+        allocDoc.revision = (allocDoc.revision || 0) + 1;
+        allocDoc.markModified("metadata");
+        await allocDoc.save({ session });
+
+        await writeAudit({
+          collection: "shortliststates",
+          recordId: allocDoc._id,
+          action: "UPDATE",
+          oldValue: { items: oldItemsSnapshot },
+          newValue: { removedStudentId: id, autoPromoted: promotedList },
+          session
+        });
+      }
     }
 
     const reconcileResult = await reconcileStudent(id, { session });

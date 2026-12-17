@@ -55,7 +55,10 @@ function readStudentForm() {
     communication: Number(value("communication")),
     tenthPercent: optionalNumber("tenthPercent"),
     twelfthPercent: optionalNumber("twelfthPercent"),
-    placementStatus: value("placementStatus") || "ELIGIBLE_POOL"
+    placementStatus: value("placementStatus") || "ELIGIBLE_POOL",
+    preferredLocations: value("preferredLocations")
+      ? value("preferredLocations").split(",").map(s => s.trim()).filter(Boolean)
+      : []
   };
 }
 
@@ -77,7 +80,10 @@ function readEditForm() {
     communication: Number(value("editCommunication")),
     tenthPercent: optionalNumber("editTenthPercent"),
     twelfthPercent: optionalNumber("editTwelfthPercent"),
-    placementStatus: value("editPlacementStatus") || "ELIGIBLE_POOL"
+    placementStatus: value("editPlacementStatus") || "ELIGIBLE_POOL",
+    preferredLocations: value("editPreferredLocations")
+      ? value("editPreferredLocations").split(",").map(s => s.trim()).filter(Boolean)
+      : []
   };
 }
 
@@ -152,10 +158,26 @@ function renderStudentsTable(students, query = "") {
     );
 
     const statusCell = document.createElement("td");
-    if (student.offer) {
+    if (student.placementStatus === "DEBARRED") {
+      const debBadge = document.createElement("span");
+      debBadge.className = "status-badge badge-ineligible";
+      debBadge.textContent = `DEBARRED (${student.declineCount ?? 0} declines)`;
+      statusCell.appendChild(debBadge);
+    } else if (student.placementStatus === "OPTED_OUT") {
+      const optBadge = document.createElement("span");
+      optBadge.className = "status-badge badge-warning";
+      optBadge.textContent = "OPTED OUT";
+      statusCell.appendChild(optBadge);
+    } else if (student.offer) {
       const offerBadge = document.createElement("span");
-      offerBadge.className = "status-badge badge-eligible";
-      offerBadge.textContent = `Placed: ${student.offer.companyName}`;
+      const isPlaced = student.offer.status === "ACCEPTED" || student.offer.status === "SELECTED";
+      offerBadge.className = isPlaced ? "status-badge badge-eligible" : "status-badge badge-warning";
+      const extraOffers = Array.isArray(student.activeOffers) && student.activeOffers.length > 1
+        ? ` (+${student.activeOffers.length - 1})`
+        : "";
+      offerBadge.textContent = isPlaced
+        ? `Placed: ${student.offer.companyName}`
+        : `Offered: ${student.offer.companyName}${extraOffers}`;
       statusCell.appendChild(offerBadge);
     } else {
       const badge = document.createElement("span");
@@ -166,6 +188,12 @@ function renderStudentsTable(students, query = "") {
         badge.title = student.reasons.join(", ");
       }
       statusCell.appendChild(badge);
+    }
+    if (student.shortlistedCount > 0 && (!student.offer || student.offer.status === "OFFERED")) {
+      const slBadge = document.createElement("span");
+      slBadge.className = "status-badge badge-warning";
+      slBadge.textContent = `Shortlisted (${student.shortlistedCount})`;
+      statusCell.appendChild(slBadge);
     }
     row.appendChild(statusCell);
 
@@ -279,6 +307,10 @@ function openEditStudentModal(studentId) {
   document.getElementById("editCommunication").value = student.communication;
   document.getElementById("editTenthPercent").value = student.tenthPercent ?? "";
   document.getElementById("editTwelfthPercent").value = student.twelfthPercent ?? "";
+  const prefEl = document.getElementById("editPreferredLocations");
+  if (prefEl) {
+    prefEl.value = Array.isArray(student.preferredLocations) ? student.preferredLocations.join(", ") : "";
+  }
 
   if (!editModalInstance && window.bootstrap) {
     editModalInstance = new window.bootstrap.Modal(document.getElementById("editStudentModal"));

@@ -7,13 +7,15 @@ const {
   createCompany,
   updateCompany,
   deleteCompany,
-  getCompanyEligible
+  getCompanyEligible,
+  exportCompanyCandidates
 } = require("../controllers/companyController");
 
 const router = express.Router();
 
 router.get("/", listCompanies);
 router.get("/:id/eligible", getCompanyEligible);
+router.get("/:id/export", exportCompanyCandidates);
 router.get("/:id", getCompany);
 router.post("/", createCompany);
 router.patch("/:id", updateCompany);

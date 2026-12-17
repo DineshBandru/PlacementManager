@@ -1,6 +1,6 @@
-# PlacementManager — Phase 2 (Express + MongoDB + Aggregation + Audit + Idempotency)
+# PlacementManager — Phase 2
 
-Campus Placement Eligibility, Analytics & Shortlisting System built with Node.js, Express, MongoDB/Mongoose, Bootstrap 5.3.3, and Vanilla JavaScript.
+Campus Placement Eligibility, Multi-Company Drive Allocation, Multi-Stage Offer Choice, and Waitlist Cascade System built with Node.js, Express, MongoDB/Mongoose, Bootstrap 5.3.3, and Vanilla JavaScript.
 
 ---
 
@@ -21,14 +21,14 @@ Campus Placement Eligibility, Analytics & Shortlisting System built with Node.js
    NODE_ENV=development
    MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/placementmanager?retryWrites=true&w=majority
    ```
-3. Seed sample data (implemented by Developer 2 at `backend/seeds/seed.js`):
+3. Seed sample students and placement drives:
    ```bash
    npm run seed
    ```
 4. Start the server:
    ```bash
    npm start
-   # or for auto-reload during development:
+   # or auto-reload during development:
    npm run dev
    ```
 5. Run tests:
@@ -40,170 +40,68 @@ The server validates `MONGODB_URI`, connects to MongoDB first, and only begins l
 
 ---
 
-## 2. Folder Ownership & Architecture (Phase 2)
+## 2. Key Features
 
-```text
-PlacementManager/
-├── index.html                           # Dev 1: Analytics Dashboard
-├── students.html                        # Dev 2: Student Management
-├── shortlist.html                       # Dev 3: Eligibility & Shortlisting
-├── css/
-│   ├── dashboard.css                    # Dev 1: Shared CSS + Dashboard styles
-│   ├── DEVELOPER2_students.css          # Dev 2
-│   └── shortlist.css                    # Dev 3
-├── js/
-│   ├── api.js                           # Dev 1: Shared Fetch API client (window.api)
-│   ├── dashboard.js                     # Dev 1: Shared UI helpers + API-driven dashboard
-│   ├── DEVELOPER2_students.js           # Dev 2
-│   └── shortlist.js                     # Dev 3
-├── backend/
-│   ├── server.js                        # Dev 1: Env load, DB connect, server startup
-│   ├── app.js                           # Dev 1: Express app, static whitelist, middleware, 404
-│   ├── config/
-│   │   └── database.js                  # Dev 1: MONGODB_URI validation & Mongoose connect
-│   ├── models/
-│   │   ├── AuditLog.js                  # Dev 1: auditlogs collection
-│   │   └── IdempotencyKey.js            # Dev 1: idempotencykeys collection (unique key)
-│   ├── middleware/
-│   │   ├── errorHandler.js              # Dev 1: Standardized error mapping
-│   │   ├── requestLogger.js             # Dev 1: HTTP request logging
-│   │   └── idempotency.js               # Dev 1: Idempotency-Key validation & replay
-│   ├── services/
-│   │   ├── auditService.js              # Dev 1: writeAudit & getAuditLogs
-│   │   ├── idempotencyService.js        # Dev 1: Atomic key reservation & request hashing
-│   │   ├── mutationService.js           # Dev 1: runMutation (transactions + idempotency)
-│   │   └── reportService.js             # Dev 1: MongoDB aggregation dashboard & dept reports
-│   ├── controllers/
-│   │   ├── dashboardController.js       # Dev 1
-│   │   └── auditController.js           # Dev 1
-│   ├── routes/
-│   │   ├── index.js                     # Dev 1: Root /api/v1 router + Dev 2/3 integration
-│   │   ├── dashboardRoutes.js           # Dev 1
-│   │   └── auditRoutes.js               # Dev 1
-│   └── utils/
-│       ├── AppError.js                  # Dev 1
-│       ├── asyncHandler.js              # Dev 1
-│       └── response.js                  # Dev 1
-├── tests/
-│   └── infrastructure.test.js           # Dev 1: Infrastructure acceptance tests
-├── .env.example
-├── .gitignore
-├── package.json
-└── package-lock.json
-```
+### Core Infrastructure & Hard Rules
+- **Atomic Transactions & Retries (`backend/services/mutationService.js`)**: `runMutation(req, callback)` wraps mutations in `session.withTransaction(...)` with snapshot/majority concerns.
+- **Safe Retries / Idempotency (`backend/models/IdempotencyKey.js`, `backend/services/idempotencyService.js`)**: `Idempotency-Key` header uses unique-index atomic reservation (`IN_PROGRESS` → `COMPLETED`) and SHA-256 canonical request hashing to replay identical requests and reject mismatched payloads with `409 IDEMPOTENCY_CONFLICT`.
+- **Audit Trail (`backend/models/AuditLog.js`, `backend/services/auditService.js`)**: Every `CREATE`, `UPDATE`, and `DELETE` records `collection`, `recordId`, `action`, `oldValue`, `newValue`, `time` in `auditlogs` within the active transaction session.
+- **Soft Delete (`isDeleted: true`)**: Deleted students and drives are hidden from queries and aggregation reports. Soft-deleting a placed/offered student automatically releases their seat and promotes the next eligible unplaced waitlisted candidate.
+- **MongoDB Aggregation Reports (`backend/services/reportService.js`)**: `GET /api/v1/dashboard` and `GET /api/v1/reports/departments` compute counts, eligibility, rankings, and department averages via MongoDB `$match`, `$addFields`, `$facet`, `$group`, `$sum`, `$avg`, `$sort`, `$project`.
+- **Performance Indexes**: Partial unique index on active `Student.id`, `{ cgpa: -1, aptitude: -1 }` query index, and `{ isDeleted: 1, department: 1 }` index (verified via `node backend/scripts/explainIndexes.js`).
+
+### Multi-Company Drives, Offer Choice & Waitlist Cascade
+- **Company Location, Work Mode & Time Slots**: Drives store `location`, `workMode` (`ONSITE | HYBRID | REMOTE`), `driveDate`, `timeSlot` (`HH:MM-HH:MM`), `ctcLpa`, `seats`, `priority`, `criteria` (including `maxBacklogs`, `minTenth`, `minTwelfth`, `allowedDepartments`), and custom `weights`.
+- **6-State Offer Lifecycle**:
+  - `SHORTLISTED` (attending interview; students can be shortlisted for multiple drives simultaneously)
+  - `OFFERED` (cleared interview; student can hold multiple offers and choose by location/role/CTC)
+  - `ACCEPTED` (final 1 locked offer; auto-declines all other active offers/shortlists/waitlists for that student and triggers waitlist promotion)
+  - `DECLINED` (refused by student for location/role preference; increments `declineCount` and promotes next eligible unplaced waitlisted student)
+  - `REJECTED` (failed interview round; student's other active drives remain intact)
+  - `WAITLISTED` (queued in rank order; skips anyone already placed or debarred/opted out)
+- **Additional Policies**:
+  - **Concurrent Last-Seat Protection**: `acceptOffer` checks seat capacity inside `runMutation`; concurrent last-seat accepts return `409 LIMIT_REACHED` to the loser.
+  - **Max Decline Policy**: Warns at 2 declines and marks student `DEBARRED` on the 3rd decline, releasing remaining active entries.
+  - **Optional Dream-Offer Upgrade**: Strict single-offer lock by default (`409 DUPLICATE`); passing `{ "allowDreamUpgrade": true }` when `newCTC >= 2 × currentCTC` allows upgrading and releases the lower offer.
+  - **Same-Day Time Clash Detection**: Detects overlapping `driveDate` + `timeSlot` across active `SHORTLISTED`/`OFFERED` entries (back-to-back slots do not clash).
+
+*(Note: At runtime, companies and allocation state are stored in the `shortliststates` collection under keys `company:<CODE>` and `allocations`, while `Company.js`, `Shortlist.js`, and `AllocationLock.js` provide schema definitions.)*
 
 ---
 
-## 3. Published Contracts for Developers 2 & 3
-
-### A. Error, Async & Response Utilities
-- `AppError(message, statusCode, code)` (`backend/utils/AppError.js`)
-- `asyncHandler(handler)` (`backend/utils/asyncHandler.js`)
-- `sendSuccess(res, data, statusCode = 200)` (`backend/utils/response.js`)
-
-Standard JSON envelopes:
-```json
-// Success
-{ "success": true, "data": ... }
-
-// Error
-{ "success": false, "error": { "code": "VALIDATION_ERROR", "message": "..." } }
-```
-
-Automatic error mappings in `errorHandler`:
-- Mongoose `ValidationError` -> `400 VALIDATION_ERROR`
-- Malformed ObjectId / `CastError` -> `400 VALIDATION_ERROR`
-- Missing resource (`AppError(..., 404, "NOT_FOUND")`) -> `404 NOT_FOUND`
-- Unique index conflict (`11000`) -> `409 DUPLICATE`
-- Unexpected error -> `500 INTERNAL_ERROR` (never leaks stack traces or credentials)
-
-### B. Transactional Mutations & Idempotency (`backend/services/mutationService.js`)
-All `POST` (and mutating) endpoints should use `runMutation`:
-```js
-const { runMutation } = require("../services/mutationService");
-const { writeAudit } = require("../services/auditService");
-
-const createStudent = asyncHandler(async (req, res) => {
-  const { statusCode, body } = await runMutation(req, async ({ session }) => {
-    const [student] = await Student.create([req.body], { session });
-
-    await writeAudit({
-      collection: "students",
-      recordId: student._id,
-      action: "CREATE",
-      oldValue: null,
-      newValue: student.toObject(),
-      session
-    });
-
-    return {
-      statusCode: 201,
-      data: student
-    };
-  });
-
-  return res.status(statusCode).json(body);
-});
-```
-Important rules:
-1. Pass `{ session }` to every Mongoose/MongoDB operation inside the `runMutation` callback.
-2. `runMutation` automatically handles optional `Idempotency-Key` headers (atomic reservation, concurrency protection, identical replay, and `409 IDEMPOTENCY_CONFLICT` on mismatched payloads).
-3. `session.withTransaction` provides built-in MongoDB transaction retry handling.
-
-### C. Audit Logging (`backend/services/auditService.js`)
-```js
-await writeAudit({
-  collection: "students", // "students" | "shortlists" | etc.
-  recordId: doc._id,      // MongoDB ObjectId of modified document
-  action: "UPDATE",       // "CREATE" | "UPDATE" | "DELETE"
-  oldValue: previousDoc,  // null for CREATE
-  newValue: updatedDoc,   // null when not applicable
-  session                 // transaction session
-});
-```
-
-### D. Route Registration (`backend/routes/index.js`)
-`backend/routes/index.js` is mounted at `/api/v1` and automatically mounts:
-- `backend/routes/studentRoutes.js` at `/api/v1/students` (Developer 2)
-- `backend/routes/shortlistRoutes.js` at `/api/v1/shortlist` (Developer 3)
-
-### E. Shared Frontend API Utility (`js/api.js`) & Obsolete Phase 1 Functions
-Include `<script src="js/api.js?v=2"></script>` before page scripts in `students.html` and `shortlist.html`:
-```js
-await window.api.get("/api/v1/students");
-await window.api.post("/api/v1/students", payload, { idempotencyKey });
-await window.api.patch(`/api/v1/students/${id}`, payload);
-await window.api.delete(`/api/v1/students/${id}`);
-```
-
-**Obsolete synchronous Phase 1 functions removed from `js/dashboard.js`:**
-Developers 2 and 3 must replace calls to these removed LocalStorage/client-engine functions with `window.api` calls to their backend endpoints:
-- `initStorage`, `getStudents`, `saveStudents`, `getShortlistedIds`, `saveShortlistedIds`, `getShortlistLimit`
-- `getEligibility`, `calculateScore`, `getRankedStudents`, `getIneligibleStudents`, `getDepartmentStats`, `searchStudents`
-- `getRankedShortlist`, `reconcileShortlist`, `toggleShortlist`, `setShortlistLimit`
-
-**Retained shared UI helpers in `js/dashboard.js`:**
-- `renderCommonUI()`
-- `showMessage(message, type)`
-- `appendTextRow(tbody, values)`
-- `setCount(elementId, value)`
-- `renderEmptyState(tbody, message, colSpan)`
-
----
-
-## 4. Developer 1 API Endpoints
+## 3. API Endpoints (`/api/v1`)
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `GET` | `/api/v1/health` | Server & database health status |
-| `GET` | `/api/v1/dashboard` | Live MongoDB dashboard counts, ranked eligible students, ineligible reasons, department stats |
-| `GET` | `/api/v1/reports/departments` | MongoDB aggregation pipeline report for overall and department-wise counts & averages |
-| `GET` | `/api/v1/auditlogs` | Chronological audit logs (`?recordId=<mongodb-id>` optional filter) |
+| `GET` | `/api/v1/health` | Server & database connectivity status |
+| `GET` | `/api/v1/dashboard` | MongoDB aggregation dashboard snapshot |
+| `GET` | `/api/v1/reports/departments` | Overall & department-wise counts and averages |
+| `GET` | `/api/v1/auditlogs` | Chronological audit logs (`?recordId=<objectId \| studentId>`) |
+| `GET` | `/api/v1/students` | List active students (`?search=`) with computed eligibility & active offer info |
+| `GET` | `/api/v1/students/:id` | Get single student |
+| `POST` | `/api/v1/students` | Create student (supports `Idempotency-Key`) |
+| `PATCH` | `/api/v1/students/:id` | Update student & reconcile eligibility |
+| `DELETE` | `/api/v1/students/:id` | Soft-delete student & auto-promote vacated waitlist seats |
+| `POST` | `/api/v1/students/import` | Bulk import returning `{ added, rejected: [{ id, reason }] }` |
+| `POST` | `/api/v1/import` | Idempotent Phase 1 LocalStorage migration |
+| `GET` | `/api/v1/companies` | List drives with seat fill counts |
+| `GET` | `/api/v1/companies/:id` | Get drive details |
+| `GET` | `/api/v1/companies/:id/eligible` | Ranked eligible & ineligible preview for a drive |
+| `GET` | `/api/v1/companies/:id/export` | Download company eligible or shortlisted/allocated candidates as CSV (`?type=eligible\|shortlisted`) |
+| `POST` | `/api/v1/companies` | Create placement drive |
+| `PATCH` | `/api/v1/companies/:id` | Update placement drive |
+| `DELETE` | `/api/v1/companies/:id` | Soft-delete placement drive |
+| `GET` | `/api/v1/shortlists` | Multi-company allocations, waitlists, history, and time clashes |
+| `GET` | `/api/v1/shortlists/export` | Download multi-company shortlists as CSV (`?companyCode=` optional) |
+| `GET` | `/api/v1/reports/departments/export` | Download department eligibility report as CSV |
+| `POST` | `/api/v1/shortlists/allocate` | Priority-ordered atomic seat allocation + waitlist queueing |
+| `POST` | `/api/v1/shortlists/drive-shortlist` | Shortlist eligible candidates for a drive interview (multi-drive) |
+| `PATCH` | `/api/v1/shortlists/:id/offer` | Mark shortlisted/waitlisted candidate as `OFFERED` |
+| `PATCH` | `/api/v1/shortlists/:id/accept` | Accept 1 offer, auto-decline others, promote waitlist (`allowDreamUpgrade` optional) |
+| `PATCH` | `/api/v1/shortlists/:id/decline` | Decline offer with reason, track declines, promote waitlist |
+| `PATCH` | `/api/v1/shortlists/:id/reject` | Mark candidate `REJECTED` in interview |
+| `PATCH` | `/api/v1/shortlists/:id/withdraw` | Withdraw accepted/offered seat & promote waitlist |
+| `GET` | `/api/v1/eligibility` | Base eligibility list |
+| `GET/POST/DELETE` | `/api/v1/shortlist*` | Legacy Phase 1 shortlist compatibility endpoints |
 
----
-
-## 5. Dependencies Required by All Developers
-Installed in `package.json`:
-- `express` (`^4.21.2`)
-- `mongoose` (`^8.9.5`)
-- `dotenv` (`^16.4.7`)
+A ready-to-import Postman collection is included in [postman_collection.json](file:///c:/Users/SUSHMA%20SHYAMALA/Downloads/PlacementManager/postman_collection.json).

@@ -156,7 +156,7 @@ async function countShortlistedStudents(mongooseLib = mongoose, eligibilityExpr)
       const placedIds = [
         ...new Set(
           allocDoc.metadata.items
-            .filter((i) => !i.isDeleted && i.status === "SELECTED")
+            .filter((i) => !i.isDeleted && ["SELECTED", "ACCEPTED"].includes(i.status))
             .map((i) => i.studentId)
         )
       ];

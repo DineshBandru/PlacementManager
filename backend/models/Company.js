@@ -20,6 +20,16 @@ const companySchema = new mongoose.Schema(
       default: "Software Engineer",
       trim: true
     },
+    location: {
+      type: String,
+      default: "Hyderabad",
+      trim: true
+    },
+    workMode: {
+      type: String,
+      enum: ["ONSITE", "HYBRID", "REMOTE"],
+      default: "HYBRID"
+    },
     ctcLpa: {
       type: Number,
       default: 0,
@@ -29,6 +39,11 @@ const companySchema = new mongoose.Schema(
       type: String,
       default: "2026-12-17",
       match: [/^\d{4}-\d{2}-\d{2}$/, "driveDate must follow YYYY-MM-DD format."]
+    },
+    timeSlot: {
+      type: String,
+      default: "10:00-13:00",
+      trim: true
     },
     seats: {
       type: Number,

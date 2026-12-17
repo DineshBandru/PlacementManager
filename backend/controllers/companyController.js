@@ -5,6 +5,7 @@ const Student = require("../models/Student");
 const AppError = require("../utils/AppError");
 const asyncHandler = require("../utils/asyncHandler");
 const { sendSuccess } = require("../utils/response");
+const { sendCsv } = require("../utils/csv");
 const { runMutation } = require("../services/mutationService");
 const { writeAudit } = require("../services/auditService");
 const {
@@ -123,6 +124,15 @@ function normalizeAndValidateCompany(raw, { partial = false } = {}) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(driveDate)) return { error: "driveDate must follow YYYY-MM-DD format." };
     out.driveDate = driveDate;
   }
+  if (raw.timeSlot !== undefined) {
+    const timeSlot = String(raw.timeSlot || "").trim();
+    if (timeSlot && !/^\d{2}:\d{2}-\d{2}:\d{2}$/.test(timeSlot)) {
+      return { error: "timeSlot must follow HH:MM-HH:MM format (e.g. 10:00-13:00)." };
+    }
+    out.timeSlot = timeSlot || "10:00-13:00";
+  } else if (!partial) {
+    out.timeSlot = "10:00-13:00";
+  }
 
   if (!partial || raw.seats !== undefined) {
     const seats = Number(raw.seats);
@@ -194,11 +204,17 @@ const listCompanies = asyncHandler(async (req, res) => {
   ]);
 
   const items = Array.isArray(allocDoc.metadata?.items) ? allocDoc.metadata.items : [];
-  const activeItems = items.filter(i => !i.isDeleted && i.status === "SELECTED");
+  const placedItems = items.filter(
+    i => !i.isDeleted && ["SELECTED", "ACCEPTED"].includes(i.status)
+  );
+  const offeredItems = items.filter(i => !i.isDeleted && i.status === "OFFERED");
+  const shortlistedItems = items.filter(i => !i.isDeleted && i.status === "SHORTLISTED");
 
   const enriched = companies.map(company => ({
     ...company,
-    selectedCount: activeItems.filter(i => i.companyCode === company.companyCode).length
+    selectedCount: placedItems.filter(i => i.companyCode === company.companyCode).length,
+    offeredCount: offeredItems.filter(i => i.companyCode === company.companyCode).length,
+    shortlistedCount: shortlistedItems.filter(i => i.companyCode === company.companyCode).length
   }));
 
   return sendSuccess(res, enriched, 200);
@@ -331,10 +347,10 @@ const deleteCompany = asyncHandler(async (req, res) => {
   return res.status(statusCode).json(body);
 });
 
-const getCompanyEligible = asyncHandler(async (req, res) => {
-  const doc = await findActiveCompanyByIdentifier(req.params.id);
+async function buildCompanyEligibilitySnapshot(identifier) {
+  const doc = await findActiveCompanyByIdentifier(identifier);
   if (!doc) {
-    throw new AppError(`Company '${req.params.id}' not found.`, 404, "NOT_FOUND");
+    throw new AppError(`Company '${identifier}' not found.`, 404, "NOT_FOUND");
   }
   const company = { ...doc.metadata, _id: doc._id };
 
@@ -343,21 +359,27 @@ const getCompanyEligible = asyncHandler(async (req, res) => {
     getAllocationsDoc()
   ]);
 
-  const activeItems = (allocDoc.metadata?.items || []).filter(i => !i.isDeleted && i.status === "SELECTED");
+  const allAllocItems = (allocDoc.metadata?.items || []).filter(i => !i.isDeleted);
+  const activeItems = allAllocItems.filter(i => ["SELECTED", "ACCEPTED"].includes(i.status));
   const offerMap = new Map(activeItems.map(s => [s.studentId, s]));
+  const companyAllocItems = allAllocItems.filter(i => i.companyCode === company.companyCode);
+  const companyStatusMap = new Map(companyAllocItems.map(s => [s.studentId, s]));
+
   const eligible = [];
   const ineligible = [];
 
   for (const student of students) {
     const check = getEligibility(student, company);
     const existingOffer = offerMap.get(student.id);
+    const driveEntry = companyStatusMap.get(student.id);
 
     if (check.eligible) {
       eligible.push({
         ...student,
         score: calculateScore(student, company),
         placedIn: existingOffer ? existingOffer.companyCode : null,
-        placedCompanyName: existingOffer ? existingOffer.companyName : null
+        placedCompanyName: existingOffer ? existingOffer.companyName : null,
+        driveStatus: driveEntry ? driveEntry.status : null
       });
     } else {
       ineligible.push({
@@ -373,7 +395,132 @@ const getCompanyEligible = asyncHandler(async (req, res) => {
     rank: index + 1
   }));
 
-  return sendSuccess(res, { company, eligible: rankedEligible, ineligible }, 200);
+  return { company, eligible: rankedEligible, ineligible, students, companyAllocItems };
+}
+
+const getCompanyEligible = asyncHandler(async (req, res) => {
+  const { company, eligible, ineligible } = await buildCompanyEligibilitySnapshot(req.params.id);
+  return sendSuccess(res, { company, eligible, ineligible }, 200);
+});
+
+const exportCompanyCandidates = asyncHandler(async (req, res) => {
+  const type = String(req.query.type || "eligible").trim().toLowerCase();
+  if (!["eligible", "shortlisted", "allocated"].includes(type)) {
+    throw new AppError("Export type must be 'eligible', 'shortlisted', or 'allocated'.", 400, "VALIDATION_ERROR");
+  }
+
+  const { company, eligible, students, companyAllocItems } = await buildCompanyEligibilitySnapshot(req.params.id);
+  const studentMap = new Map(students.map(s => [s.id, s]));
+
+  if (type === "eligible") {
+    const headers = [
+      "Rank",
+      "Student ID",
+      "Name",
+      "Department",
+      "CGPA",
+      "Active Backlogs",
+      "10th %",
+      "12th %",
+      "Aptitude",
+      "Coding",
+      "Communication",
+      "Weighted Score",
+      "Status",
+      "Preferred Locations",
+      "Company",
+      "Location",
+      "Work Mode",
+      "CTC (LPA)",
+      "Drive Date",
+      "Time Slot"
+    ];
+
+    const rows = eligible.map(student => {
+      const statusText = student.driveStatus
+        ? student.driveStatus
+        : student.placedIn === company.companyCode
+          ? `Selected (${company.name})`
+          : student.placedIn
+            ? `Placed in ${student.placedCompanyName || student.placedIn}`
+            : "Available";
+
+      return [
+        student.rank,
+        student.id,
+        student.name,
+        student.department,
+        student.cgpa,
+        student.activeBacklogs ?? 0,
+        student.tenthPercent ?? "",
+        student.twelfthPercent ?? "",
+        student.aptitude,
+        student.coding,
+        student.communication,
+        Number.isFinite(Number(student.score)) ? Number(student.score).toFixed(2) : "",
+        statusText,
+        Array.isArray(student.preferredLocations) ? student.preferredLocations.join(" | ") : "",
+        company.name,
+        company.location || "Hyderabad",
+        company.workMode || "HYBRID",
+        company.ctcLpa ?? 0,
+        company.driveDate || "",
+        company.timeSlot || "10:00-13:00"
+      ];
+    });
+
+    return sendCsv(res, `${company.companyCode.toLowerCase()}-eligible-candidates.csv`, headers, rows);
+  }
+
+  // type === "shortlisted" | "allocated"
+  const activePipeline = companyAllocItems
+    .filter(item => ["SELECTED", "ACCEPTED", "OFFERED", "SHORTLISTED", "WAITLISTED"].includes(item.status))
+    .sort((a, b) => a.rank - b.rank);
+
+  const headers = [
+    "Rank",
+    "Student ID",
+    "Name",
+    "Department",
+    "CGPA",
+    "Active Backlogs",
+    "10th %",
+    "12th %",
+    "Weighted Score",
+    "Stage / Status",
+    "Preferred Locations",
+    "Company",
+    "Location",
+    "Work Mode",
+    "CTC (LPA)",
+    "Drive Date",
+    "Time Slot"
+  ];
+
+  const rows = activePipeline.map(item => {
+    const st = studentMap.get(item.studentId) || {};
+    return [
+      item.rank,
+      item.studentId,
+      st.name || item.studentId,
+      st.department || "",
+      st.cgpa ?? "",
+      st.activeBacklogs ?? 0,
+      st.tenthPercent ?? "",
+      st.twelfthPercent ?? "",
+      Number.isFinite(Number(item.score)) ? Number(item.score).toFixed(2) : "",
+      item.status,
+      Array.isArray(st.preferredLocations) ? st.preferredLocations.join(" | ") : "",
+      company.name,
+      company.location || item.location || "Hyderabad",
+      company.workMode || item.workMode || "HYBRID",
+      company.ctcLpa ?? item.ctcLpa ?? 0,
+      company.driveDate || item.driveDate || "",
+      company.timeSlot || item.timeSlot || "10:00-13:00"
+    ];
+  });
+
+  return sendCsv(res, `${company.companyCode.toLowerCase()}-shortlist.csv`, headers, rows);
 });
 
 module.exports = {
@@ -385,5 +532,6 @@ module.exports = {
   createCompany,
   updateCompany,
   deleteCompany,
-  getCompanyEligible
+  getCompanyEligible,
+  exportCompanyCandidates
 };

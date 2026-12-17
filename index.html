@@ -93,7 +93,10 @@
             <h2 id="rankedHeading" class="section-title mb-1">Eligible Students — Ranked</h2>
             <p id="rankedSubtitle" class="section-subtitle mb-0">Ranked using the selected company's weighted score and tie-breakers.</p>
           </div>
-          <span class="section-count" id="rankedStudentCount">0 students</span>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span class="section-count" id="rankedStudentCount">0 students</span>
+            <button type="button" id="exportRankedCsvBtn" class="btn btn-sm btn-outline-primary">Export CSV</button>
+          </div>
         </div>
         <div class="table-responsive">
           <table class="table table-hover align-middle">
@@ -134,6 +137,7 @@
                 <h2 class="section-title mb-1">Department-wise Eligibility</h2>
                 <p class="section-subtitle mb-0">Base eligibility distribution &amp; average score across departments.</p>
               </div>
+              <button type="button" id="exportDeptCsvBtn" class="btn btn-sm btn-outline-primary">Export CSV</button>
             </div>
             <div class="table-responsive">
               <table class="table table-hover align-middle">

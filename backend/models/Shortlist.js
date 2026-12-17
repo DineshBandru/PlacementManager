@@ -36,8 +36,21 @@ const shortlistSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["SELECTED", "WITHDRAWN"],
-      default: "SELECTED"
+      enum: [
+        "SELECTED",
+        "SHORTLISTED",
+        "OFFERED",
+        "ACCEPTED",
+        "DECLINED",
+        "REJECTED",
+        "WAITLISTED",
+        "WITHDRAWN"
+      ],
+      default: "SHORTLISTED"
+    },
+    reason: {
+      type: String,
+      default: null
     },
     isDeleted: {
       type: Boolean,
@@ -51,12 +64,15 @@ const shortlistSchema = new mongoose.Schema(
   }
 );
 
-// Guarantees a student can hold at most ONE active offer across all companies.
+// Guarantees a student can hold at most ONE final locked offer across all companies.
 shortlistSchema.index(
   { studentId: 1 },
   {
     unique: true,
-    partialFilterExpression: { isDeleted: false, status: "SELECTED" }
+    partialFilterExpression: {
+      isDeleted: false,
+      status: { $in: ["SELECTED", "ACCEPTED"] }
+    }
   }
 );
 
@@ -65,7 +81,10 @@ shortlistSchema.index(
   { companyId: 1, rank: 1 },
   {
     unique: true,
-    partialFilterExpression: { isDeleted: false, status: "SELECTED" }
+    partialFilterExpression: {
+      isDeleted: false,
+      status: { $in: ["SELECTED", "ACCEPTED"] }
+    }
   }
 );
 

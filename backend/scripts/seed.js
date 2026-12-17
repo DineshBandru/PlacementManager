@@ -37,6 +37,7 @@ const SAMPLE_COMPANIES = [
     workMode: "ONSITE",
     ctcLpa: 18.0,
     driveDate: "2026-12-17",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 1,
     criteria: { cgpa: 8.0, aptitude: 75, coding: 70, communication: 65, maxBacklogs: 0, minTenth: 75, minTwelfth: 75, allowedDepartments: ["CSE", "IT", "CSM"] },
@@ -51,6 +52,7 @@ const SAMPLE_COMPANIES = [
     workMode: "HYBRID",
     ctcLpa: 16.5,
     driveDate: "2026-12-18",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 2,
     criteria: { cgpa: 7.8, aptitude: 70, coding: 75, communication: 60, maxBacklogs: 0, minTenth: 75, minTwelfth: 75, allowedDepartments: ["CSE", "IT", "ECE", "CSM"] },
@@ -65,6 +67,7 @@ const SAMPLE_COMPANIES = [
     workMode: "HYBRID",
     ctcLpa: 12.0,
     driveDate: "2026-12-19",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 3,
     criteria: { cgpa: 7.5, aptitude: 70, coding: 65, communication: 65, maxBacklogs: 0, minTenth: 70, minTwelfth: 70, allowedDepartments: [] },
@@ -79,6 +82,7 @@ const SAMPLE_COMPANIES = [
     workMode: "ONSITE",
     ctcLpa: 9.5,
     driveDate: "2026-12-20",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 4,
     criteria: { cgpa: 7.2, aptitude: 65, coding: 65, communication: 60, maxBacklogs: 0, minTenth: 65, minTwelfth: 65, allowedDepartments: [] },
@@ -93,6 +97,7 @@ const SAMPLE_COMPANIES = [
     workMode: "HYBRID",
     ctcLpa: 8.5,
     driveDate: "2026-12-21",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 5,
     criteria: { cgpa: 7.0, aptitude: 65, coding: 55, communication: 70, maxBacklogs: 0, minTenth: 65, minTwelfth: 65, allowedDepartments: [] },
@@ -107,6 +112,7 @@ const SAMPLE_COMPANIES = [
     workMode: "ONSITE",
     ctcLpa: 7.5,
     driveDate: "2026-12-22",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 6,
     criteria: { cgpa: 7.0, aptitude: 60, coding: 55, communication: 55, maxBacklogs: 0, minTenth: 60, minTwelfth: 60, allowedDepartments: [] },
@@ -121,6 +127,7 @@ const SAMPLE_COMPANIES = [
     workMode: "HYBRID",
     ctcLpa: 6.5,
     driveDate: "2026-12-23",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 7,
     criteria: { cgpa: 6.5, aptitude: 55, coding: 50, communication: 60, maxBacklogs: 0, minTenth: 60, minTwelfth: 60, allowedDepartments: [] },
@@ -135,6 +142,7 @@ const SAMPLE_COMPANIES = [
     workMode: "ONSITE",
     ctcLpa: 5.5,
     driveDate: "2026-12-24",
+    timeSlot: "10:00-13:00",
     seats: 2,
     priority: 8,
     criteria: { cgpa: 6.0, aptitude: 55, coding: 45, communication: 50, maxBacklogs: 1, minTenth: 60, minTwelfth: 60, allowedDepartments: [] },
@@ -161,7 +169,9 @@ async function seed() {
 
     await Promise.all([
       Student.syncIndexes(),
-      ShortlistState.syncIndexes()
+      ShortlistState.syncIndexes(),
+      AuditLog.syncIndexes(),
+      IdempotencyKey.syncIndexes()
     ]);
 
     await Student.insertMany(SAMPLE_STUDENTS);

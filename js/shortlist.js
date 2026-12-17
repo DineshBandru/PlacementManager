@@ -4,8 +4,12 @@
 
 let currentSearchQuery = "";
 let cachedCompanies = [];
+let cachedShortlistsData = null;
+let cachedPreviewData = null;
 let previewCompanyCode = null;
 let companyModalInstance = null;
+let shareModalInstance = null;
+let activeShareCompanyCode = null;
 
 function createIdempotencyKey() {
   if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -57,12 +61,13 @@ function renderCompanyDrivesGrid(companies) {
     title.textContent = `#${company.priority} ${company.name}`;
     const roleLine = document.createElement("small");
     roleLine.className = "text-muted";
-    roleLine.textContent = `${company.role || "Software Engineer"} · ${company.ctcLpa || 0} LPA · ${company.location || "Hyderabad"} (${company.workMode || "HYBRID"})`;
+    roleLine.textContent = `${company.role || "Software Engineer"} · ${company.ctcLpa || 0} LPA · ${company.location || "Hyderabad"} (${company.workMode || "HYBRID"}) · ${company.driveDate || "2026-12-17"} ${company.timeSlot || "10:00-13:00"}`;
     titleWrap.append(title, roleLine);
 
     const seatBadge = document.createElement("span");
     seatBadge.className = "status-badge badge-eligible";
-    seatBadge.textContent = `${company.selectedCount ?? 0} / ${company.seats} seats`;
+    const offeredText = company.offeredCount > 0 ? ` · ${company.offeredCount} offered` : "";
+    seatBadge.textContent = `${company.selectedCount ?? 0} / ${company.seats} filled${offeredText}`;
     top.append(titleWrap, seatBadge);
 
     const c = company.criteria || {};
@@ -159,7 +164,21 @@ function renderAllocatedTables(shortlistsData) {
     tabBadge.textContent = String(shortlistsData.placedCount || 0);
   }
 
-  companies.forEach(({ company, selected, waitlisted = [] }) => {
+  const timeClashes = Array.isArray(shortlistsData.timeClashes) ? shortlistsData.timeClashes : [];
+  if (timeClashes.length > 0) {
+    const clashCol = document.createElement("div");
+    clashCol.className = "col-12";
+    const alert = document.createElement("div");
+    alert.className = "alert alert-warning mb-0";
+    alert.setAttribute("role", "alert");
+    alert.textContent = `Interview Time Clash Warning: ${timeClashes
+      .map(c => `Student ${c.studentId} (${c.companyAName} ${c.timeSlotA} vs ${c.companyBName} ${c.timeSlotB} on ${c.driveDate})`)
+      .join("; ")}`;
+    clashCol.appendChild(alert);
+    container.appendChild(clashCol);
+  }
+
+  companies.forEach(({ company, selected, waitlisted = [], history = [] }) => {
     const col = document.createElement("div");
     col.className = "col-12 col-lg-6";
 
@@ -169,14 +188,40 @@ function renderAllocatedTables(shortlistsData) {
     const heading = document.createElement("div");
     heading.className = "d-flex justify-content-between align-items-start gap-2 mb-3";
     const titleBlock = document.createElement("div");
+    const filledCount = (selected || []).filter(i => ["SELECTED", "ACCEPTED"].includes(i.status)).length;
+    const offeredCount = (selected || []).filter(i => i.status === "OFFERED").length;
+    const interviewCount = (selected || []).filter(i => i.status === "SHORTLISTED").length;
+    const pipelineBits = [];
+    if (offeredCount > 0) pipelineBits.push(`${offeredCount} offered`);
+    if (interviewCount > 0) pipelineBits.push(`${interviewCount} shortlisted`);
+    const pipelineSuffix = pipelineBits.length > 0 ? ` · ${pipelineBits.join(" · ")}` : "";
+
     const h2 = document.createElement("h2");
     h2.className = "section-title mb-0";
-    h2.textContent = `#${company.priority} ${company.name} (${selected.length}/${company.seats})`;
+    h2.textContent = `#${company.priority} ${company.name} (${filledCount}/${company.seats} filled)`;
     const locLine = document.createElement("small");
     locLine.className = "text-muted";
-    locLine.textContent = `${company.location || "Hyderabad"} (${company.workMode || "HYBRID"}) · ${company.ctcLpa || 0} LPA`;
+    locLine.textContent = `${company.location || "Hyderabad"} (${company.workMode || "HYBRID"}) · ${company.ctcLpa || 0} LPA${pipelineSuffix}`;
     titleBlock.append(h2, locLine);
-    heading.appendChild(titleBlock);
+
+    const cardActions = document.createElement("div");
+    cardActions.className = "d-flex flex-wrap gap-1";
+    const csvBtn = document.createElement("button");
+    csvBtn.type = "button";
+    csvBtn.className = "btn btn-sm btn-outline-primary";
+    csvBtn.dataset.action = "export-company-shortlist";
+    csvBtn.dataset.code = company.companyCode;
+    csvBtn.textContent = "Export CSV";
+
+    const sendBtn = document.createElement("button");
+    sendBtn.type = "button";
+    sendBtn.className = "btn btn-sm btn-outline-dark";
+    sendBtn.dataset.action = "send-company-packet";
+    sendBtn.dataset.code = company.companyCode;
+    sendBtn.textContent = "Send to Company";
+
+    cardActions.append(csvBtn, sendBtn);
+    heading.append(titleBlock, cardActions);
 
     const wrap = document.createElement("div");
     wrap.className = "table-responsive";
@@ -217,11 +262,19 @@ function renderAllocatedTables(shortlistsData) {
         nameDiv.className = "fw-semibold";
         nameDiv.textContent = `${item.studentName} (${item.studentId})`;
         const prefSmall = document.createElement("small");
-        prefSmall.className = "text-muted";
-        prefSmall.textContent = Array.isArray(item.preferredLocations) && item.preferredLocations.length > 0
+        prefSmall.className = "text-muted d-block";
+        const declineText = item.declineCount > 0 ? ` · Declines: ${item.declineCount}` : "";
+        prefSmall.textContent = `${Array.isArray(item.preferredLocations) && item.preferredLocations.length > 0
           ? `Prefers: ${item.preferredLocations.join(", ")}`
-          : "Prefers: Any";
+          : "Prefers: Any"}${declineText}`;
         nameCell.append(nameDiv, prefSmall);
+
+        if (item.timeClashWarning) {
+          const clashBadge = document.createElement("span");
+          clashBadge.className = "status-badge badge-warning mt-1";
+          clashBadge.textContent = item.timeClashWarning;
+          nameCell.appendChild(clashBadge);
+        }
 
         const deptCell = document.createElement("td");
         deptCell.textContent = item.department;
@@ -252,9 +305,18 @@ function renderAllocatedTables(shortlistsData) {
       const wlBox = document.createElement("div");
       wlBox.className = "mt-3 pt-2 border-top small text-muted";
       wlBox.textContent = `Waitlist Queue (${waitlisted.length}): ${waitlisted
-        .map((w, idx) => `#${idx + 1} ${w.studentName} (${w.studentId})`)
+        .map((w, idx) => `#${w.waitlistPosition || idx + 1} ${w.studentName} (${w.studentId})`)
         .join(", ")}`;
       card.appendChild(wlBox);
+    }
+
+    if (history.length > 0) {
+      const histBox = document.createElement("div");
+      histBox.className = "mt-2 pt-2 border-top small text-muted";
+      histBox.textContent = `Decisions / History: ${history
+        .map(h => `${h.studentName} (${h.studentId}) — ${h.status}${h.reason ? ` [${h.reason}]` : ""}`)
+        .join(" · ")}`;
+      card.appendChild(histBox);
     }
 
     col.appendChild(card);
@@ -385,6 +447,7 @@ async function refreshShortlistPage() {
     ]);
 
     cachedCompanies = Array.isArray(companies) ? companies : [];
+    cachedShortlistsData = shortlistsData || null;
     if (!previewCompanyCode || !cachedCompanies.some(c => c.companyCode === previewCompanyCode)) {
       previewCompanyCode = cachedCompanies[0]?.companyCode || null;
     }
@@ -394,7 +457,10 @@ async function refreshShortlistPage() {
 
     if (previewCompanyCode) {
       const preview = await window.api.get(`/companies/${encodeURIComponent(previewCompanyCode)}/eligible`);
+      cachedPreviewData = preview;
       renderEligiblePreview(preview);
+    } else {
+      cachedPreviewData = null;
     }
   } catch (err) {
     if (typeof showMessage === "function") {
@@ -416,6 +482,10 @@ function openCompanyModal(company = null) {
   document.getElementById("compLocation").value = company ? (company.location || "Hyderabad") : "Hyderabad";
   document.getElementById("compWorkMode").value = company ? (company.workMode || "HYBRID") : "HYBRID";
   document.getElementById("compDate").value = company ? (company.driveDate || "2026-12-17") : "2026-12-17";
+  const timeSlotEl = document.getElementById("compTimeSlot");
+  if (timeSlotEl) {
+    timeSlotEl.value = company ? (company.timeSlot || "10:00-13:00") : "10:00-13:00";
+  }
 
   const c = company?.criteria || {};
   document.getElementById("compMinCgpa").value = c.cgpa ?? 7.0;
@@ -457,6 +527,7 @@ async function handleCompanyFormSubmit(event) {
     location: document.getElementById("compLocation").value.trim() || "Hyderabad",
     workMode: document.getElementById("compWorkMode").value,
     driveDate: document.getElementById("compDate").value,
+    timeSlot: (document.getElementById("compTimeSlot")?.value || "10:00-13:00").trim(),
     criteria: {
       cgpa: Number(document.getElementById("compMinCgpa").value),
       aptitude: Number(document.getElementById("compMinApt").value),
@@ -487,6 +558,74 @@ async function handleCompanyFormSubmit(event) {
   } catch (err) {
     showMessage(err.message || "Unable to save company drive.", "danger");
   }
+}
+
+async function downloadCsvWithFeedback(apiPath, fallbackFilename) {
+  try {
+    const filename = await window.api.download(apiPath, fallbackFilename);
+    showMessage(`Downloaded ${filename}.`, "success");
+  } catch (err) {
+    showMessage(err.message || "Unable to export CSV.", "danger");
+  }
+}
+
+async function buildCompanyShareSummary(companyCode, listType) {
+  const company = cachedCompanies.find(c => c.companyCode === companyCode) || { companyCode, name: companyCode };
+  const metaEl = document.getElementById("shareCompanyMeta");
+  const subjectEl = document.getElementById("shareEmailSubject");
+  const previewEl = document.getElementById("shareSummaryPreview");
+
+  if (metaEl) {
+    metaEl.textContent = `${company.name} · ${company.role || "Software Engineer"} · ${company.location || "Hyderabad"} (${company.workMode || "HYBRID"}) · ${company.ctcLpa || 0} LPA · Drive: ${company.driveDate || "2026-12-17"} ${company.timeSlot || "10:00-13:00"}`;
+  }
+  if (subjectEl) {
+    subjectEl.value = `PlacementManager Candidate List — ${company.name} (${listType === "eligible" ? "Eligible Ranked" : "Shortlisted / Offered"})`;
+  }
+
+  let lines = [];
+  if (listType === "eligible") {
+    const data =
+      cachedPreviewData && cachedPreviewData.company?.companyCode === companyCode
+        ? cachedPreviewData
+        : await window.api.get(`/companies/${encodeURIComponent(companyCode)}/eligible`);
+    const list = data?.eligible || [];
+    lines = list.map(
+      s => `${s.rank}. ${s.name} (ID: ${s.id}, ${s.department}, CGPA: ${s.cgpa}, Score: ${formatScore(s.score)})`
+    );
+  } else {
+    const group = (cachedShortlistsData?.companies || []).find(g => g.company.companyCode === companyCode);
+    const list = [...(group?.selected || []), ...(group?.waitlisted || [])];
+    lines = list.map(
+      s => `${s.rank}. ${s.studentName} (ID: ${s.studentId}, ${s.department}, CGPA: ${s.cgpa ?? "—"}, Score: ${formatScore(s.score)}, Status: ${s.status})`
+    );
+  }
+
+  const bodyText = [
+    `Dear ${company.name} Hiring Team,`,
+    "",
+    `Please find the ${listType === "eligible" ? "eligible ranked" : "shortlisted / offered"} candidate list for ${company.name} (${company.role || "Software Engineer"}, ${company.location || "Hyderabad"}):`,
+    "",
+    ...(lines.length > 0 ? lines : ["(No candidates currently in this list)"]),
+    "",
+    "Note: Attach the downloaded CSV file for full academic scores and details.",
+    "Regards,",
+    "Campus Placement Cell"
+  ].join("\n");
+
+  if (previewEl) previewEl.value = bodyText;
+}
+
+async function openShareCompanyModal(companyCode, defaultType = "eligible") {
+  activeShareCompanyCode = companyCode;
+  const typeSelect = document.getElementById("shareListType");
+  if (typeSelect) typeSelect.value = defaultType;
+
+  await buildCompanyShareSummary(companyCode, defaultType);
+
+  if (!shareModalInstance && window.bootstrap) {
+    shareModalInstance = new window.bootstrap.Modal(document.getElementById("shareCompanyModal"));
+  }
+  if (shareModalInstance) shareModalInstance.show();
 }
 
 function initShortlist() {
@@ -551,7 +690,13 @@ function initShortlist() {
           if (allocTabEl && window.bootstrap) {
             window.bootstrap.Tab.getOrCreateInstance(allocTabEl).show();
           }
-          showMessage(`Shortlisted ${res.shortlistedCount} eligible candidate(s) for ${code} interview.`, "success");
+          const clashNote = res.timeClashes?.length
+            ? ` Warning: ${res.timeClashes.length} interview time clash(es) detected.`
+            : "";
+          showMessage(
+            `Shortlisted ${res.shortlistedCount} eligible candidate(s) for ${code} interview.${clashNote}`,
+            res.timeClashes?.length ? "warning" : "success"
+          );
         } catch (err) {
           showMessage(err.message || "Failed to shortlist for drive.", "danger");
         }
@@ -581,6 +726,14 @@ function initShortlist() {
           await window.api.patch(`/shortlists/${encodeURIComponent(id)}/offer`, {});
           await refreshShortlistPage();
           showMessage("Candidate marked OFFERED.", "success");
+        } else if (action === "export-company-shortlist") {
+          const code = btn.dataset.code;
+          await downloadCsvWithFeedback(
+            `/companies/${encodeURIComponent(code)}/export?type=shortlisted`,
+            `${code.toLowerCase()}-shortlist.csv`
+          );
+        } else if (action === "send-company-packet") {
+          await openShareCompanyModal(btn.dataset.code, "shortlisted");
         } else if (action === "accept-offer") {
           const res = await window.api.patch(`/shortlists/${encodeURIComponent(id)}/accept`, {});
           await refreshShortlistPage();
@@ -592,7 +745,12 @@ function initShortlist() {
           const res = await window.api.patch(`/shortlists/${encodeURIComponent(id)}/decline`, { reason });
           await refreshShortlistPage();
           const promotedMsg = res.autoPromoted ? ` Auto-promoted ${res.autoPromoted.studentId} from waitlist!` : "";
-          showMessage(`Offer DECLINED (${reason}).${promotedMsg}`, "info");
+          const policyMsg = res.policyStatus === "DEBARRED"
+            ? " Student reached max declines and is now DEBARRED."
+            : res.policyStatus === "WARNING_FINAL_DECLINE"
+              ? " Warning: 1 decline remaining before debarment."
+              : "";
+          showMessage(`Offer DECLINED (${reason}).${promotedMsg}${policyMsg}`, res.policyStatus === "DEBARRED" ? "warning" : "info");
         } else if (action === "reject-candidate") {
           await window.api.patch(`/shortlists/${encodeURIComponent(id)}/reject`, { reason: "Did not clear interview" });
           await refreshShortlistPage();
@@ -607,6 +765,89 @@ function initShortlist() {
       } catch (err) {
         showMessage(err.message || "Action failed.", "danger");
       }
+    });
+  }
+
+  const exportEligibleBtn = document.getElementById("exportEligibleCsvBtn");
+  const sendEligibleBtn = document.getElementById("sendEligibleToHrBtn");
+  const exportAllBtn = document.getElementById("exportAllShortlistsBtn");
+  const shareListType = document.getElementById("shareListType");
+  const shareCopyBtn = document.getElementById("shareCopySummaryBtn");
+  const shareDownloadBtn = document.getElementById("shareDownloadCsvBtn");
+  const shareMailtoBtn = document.getElementById("shareMailtoBtn");
+
+  if (exportEligibleBtn) {
+    exportEligibleBtn.addEventListener("click", async () => {
+      if (!previewCompanyCode) {
+        showMessage("Select a company drive first.", "warning");
+        return;
+      }
+      await downloadCsvWithFeedback(
+        `/companies/${encodeURIComponent(previewCompanyCode)}/export?type=eligible`,
+        `${previewCompanyCode.toLowerCase()}-eligible-candidates.csv`
+      );
+    });
+  }
+
+  if (sendEligibleBtn) {
+    sendEligibleBtn.addEventListener("click", async () => {
+      if (!previewCompanyCode) {
+        showMessage("Select a company drive first.", "warning");
+        return;
+      }
+      await openShareCompanyModal(previewCompanyCode, "eligible");
+    });
+  }
+
+  if (exportAllBtn) {
+    exportAllBtn.addEventListener("click", async () => {
+      await downloadCsvWithFeedback("/shortlists/export", "all-drives-shortlists.csv");
+    });
+  }
+
+  if (shareListType) {
+    shareListType.addEventListener("change", async () => {
+      if (activeShareCompanyCode) {
+        await buildCompanyShareSummary(activeShareCompanyCode, shareListType.value);
+      }
+    });
+  }
+
+  if (shareCopyBtn) {
+    shareCopyBtn.addEventListener("click", async () => {
+      const text = document.getElementById("shareSummaryPreview")?.value || "";
+      try {
+        await navigator.clipboard.writeText(text);
+        showMessage("Candidate summary copied to clipboard.", "success");
+      } catch {
+        showMessage("Clipboard access unavailable — select and copy text from preview.", "warning");
+      }
+    });
+  }
+
+  if (shareDownloadBtn) {
+    shareDownloadBtn.addEventListener("click", async () => {
+      if (!activeShareCompanyCode) return;
+      const type = document.getElementById("shareListType")?.value || "eligible";
+      await downloadCsvWithFeedback(
+        `/companies/${encodeURIComponent(activeShareCompanyCode)}/export?type=${encodeURIComponent(type)}`,
+        `${activeShareCompanyCode.toLowerCase()}-${type}.csv`
+      );
+    });
+  }
+
+  if (shareMailtoBtn) {
+    shareMailtoBtn.addEventListener("click", async () => {
+      if (!activeShareCompanyCode) return;
+      const type = document.getElementById("shareListType")?.value || "eligible";
+      await downloadCsvWithFeedback(
+        `/companies/${encodeURIComponent(activeShareCompanyCode)}/export?type=${encodeURIComponent(type)}`,
+        `${activeShareCompanyCode.toLowerCase()}-${type}.csv`
+      );
+      const hrEmail = encodeURIComponent((document.getElementById("shareHrEmail")?.value || "").trim());
+      const subject = encodeURIComponent(document.getElementById("shareEmailSubject")?.value || "Candidate List");
+      const body = encodeURIComponent(document.getElementById("shareSummaryPreview")?.value || "");
+      window.location.href = `mailto:${hrEmail}?subject=${subject}&body=${body}`;
     });
   }
 

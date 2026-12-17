@@ -108,6 +108,48 @@
     return payload;
   }
 
+  async function download(path, fallbackFilename = "export.csv") {
+    const url = normalizePath(path);
+    let response;
+    try {
+      response = await fetch(url, { method: "GET" });
+    } catch (networkError) {
+      throw createApiError(
+        "Unable to reach the server. Please check your connection and try again.",
+        0,
+        "NETWORK_ERROR"
+      );
+    }
+
+    if (!response.ok) {
+      let message = response.statusText || "Export failed.";
+      let code = mapStatusToCode(response.status);
+      try {
+        const errPayload = await response.json();
+        if (errPayload && errPayload.error) {
+          message = errPayload.error.message || message;
+          code = errPayload.error.code || code;
+        }
+      } catch {}
+      throw createApiError(message, response.status, code);
+    }
+
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = /filename="?([^";\n]+)"?/i.exec(disposition);
+    const filename = (match && match[1]) || fallbackFilename;
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    return filename;
+  }
+
   globalScope.api = Object.freeze({
     get(path, options) {
       return request("GET", path, undefined, options);
@@ -120,6 +162,9 @@
     },
     delete(path, options) {
       return request("DELETE", path, undefined, options);
+    },
+    download(path, fallbackFilename) {
+      return download(path, fallbackFilename);
     }
   });
 })(window);
