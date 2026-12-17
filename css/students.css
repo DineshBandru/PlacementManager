@@ -1,0 +1,37 @@
+.students-page .student-form-card {
+  max-width: 960px;
+}
+
+.students-page .student-search-wrap {
+  width: 100%;
+  max-width: 320px;
+}
+
+.students-page #department,
+.students-page #editDepartment {
+  text-transform: uppercase;
+}
+
+.students-page .student-actions-group {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.students-page .btn-table-action {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.students-page .migration-textarea {
+  min-height: 160px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 13px;
+}
+
+@media (max-width: 767px) {
+  .students-page .student-search-wrap {
+    max-width: 100%;
+  }
+}

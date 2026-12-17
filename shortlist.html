@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PlacementManager | Eligibility & Shortlisting</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="css/dashboard.css?v=1">
+  <link rel="stylesheet" href="css/shortlist.css?v=1">
+</head>
+<body class="shortlist-page" data-page="shortlist">
+  <div id="app-navbar"></div>
+  
+  <main class="app-container">
+    <h1 class="page-title">Eligibility & Shortlisting</h1>
+    <p class="page-subtitle">Review eligible candidates and manually shortlist students</p>
+    
+    <div id="pageMessage" role="status" aria-live="polite"></div>
+
+    <!-- Search and Shortlist Limit Controls -->
+    <div class="app-card mb-3">
+      <div class="row g-3 align-items-end">
+        <div class="col-12 col-md-6">
+          <label for="shortlistSearch" class="form-label">Search</label>
+          <input 
+            type="search" 
+            class="form-control" 
+            id="shortlistSearch" 
+            placeholder="Search by ID or name"
+            aria-label="Search students by ID or name">
+        </div>
+        <div class="col-12 col-md-6">
+          <form id="shortlistLimitForm" class="d-flex gap-2">
+            <div class="flex-grow-1">
+              <label for="shortlistLimit" class="form-label">Maximum Shortlist</label>
+              <input 
+                type="number" 
+                class="form-control" 
+                id="shortlistLimit" 
+                placeholder="Leave blank for unlimited"
+                min="1"
+                step="1"
+                aria-label="Maximum shortlist capacity">
+            </div>
+            <div class="align-self-end">
+              <button type="submit" class="btn btn-primary" id="applyLimitBtn">Apply</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="mt-3">
+        <strong>Shortlisted: <span id="shortlistCount">0 / Unlimited</span></strong>
+      </div>
+    </div>
+
+    <!-- Eligible Students Table -->
+    <div class="app-card mb-3">
+      <h2 class="section-title mb-3">ELIGIBLE STUDENTS — RANKED</h2>
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Score</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="eligibleTableBody">
+            <!-- Eligible students will be rendered here -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Not Eligible Students Table -->
+    <div class="app-card mb-3">
+      <h2 class="section-title mb-3">NOT ELIGIBLE STUDENTS</h2>
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Reason(s)</th>
+            </tr>
+          </thead>
+          <tbody id="rejectedTableBody">
+            <!-- Ineligible students will be rendered here -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Shortlisted Students Table -->
+    <div class="app-card mb-3">
+      <h2 class="section-title mb-3">SHORTLISTED STUDENTS</h2>
+      <div class="table-responsive">
+        <table class="table table-hover">
+          <thead>
+            <tr>
+              <th>Shortlist Rank</th>
+              <th>ID</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Score</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="shortlistedTableBody">
+            <!-- Shortlisted students will be rendered here -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Navigation Buttons -->
+    <div class="d-flex gap-2 justify-content-center">
+      <a href="index.html" class="btn btn-outline-secondary">Back to Dashboard</a>
+      <a href="students.html" class="btn btn-outline-secondary">Manage Students</a>
+    </div>
+
+  </main>
+  
+  <div id="app-footer"></div>
+  
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="js/dashboard.js?v=1"></script>
+  <script src="js/shortlist.js?v=1"></script>
+</body>
+</html>

@@ -9,11 +9,23 @@ function AppError(message, statusCode = 500, code = "INTERNAL_ERROR") {
     return new AppError(message, statusCode, code);
   }
 
-  Error.call(this, message);
+  let resolvedMessage = message;
+  let resolvedStatusCode = statusCode;
+  let resolvedCode = code;
+
+  // Support alternate (statusCode, code, message) signature if passed by a caller
+  if (typeof message === "number") {
+    resolvedStatusCode = message;
+    resolvedCode = typeof statusCode === "string" ? statusCode : "INTERNAL_ERROR";
+    resolvedMessage = typeof code === "string" ? code : "Request failed.";
+  }
+
+  Error.call(this, resolvedMessage);
   this.name = "AppError";
-  this.message = message;
-  this.statusCode = statusCode;
-  this.code = code;
+  this.message = resolvedMessage;
+  this.statusCode = resolvedStatusCode || 500;
+  this.code = resolvedCode || "INTERNAL_ERROR";
+  this.status = `${this.statusCode}`.startsWith("4") ? "fail" : "error";
   this.isOperational = true;
 
   if (Error.captureStackTrace) {
