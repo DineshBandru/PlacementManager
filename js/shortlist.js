@@ -1,4 +1,4 @@
-/* PlacementManager Drives & Multi-Company Priority Shortlisting (Phase 2). */
+/* PlacementManager Drives, Multi-Stage Offer Choice & Waitlist Cascade (Phase 2). */
 
 "use strict";
 
@@ -18,6 +18,12 @@ function formatScore(value) {
   return value === null || value === undefined || Number.isNaN(Number(value))
     ? "—"
     : Number(value).toFixed(2);
+}
+
+function getStatusBadgeClass(status) {
+  if (status === "ACCEPTED" || status === "SELECTED") return "badge-eligible";
+  if (status === "OFFERED" || status === "SHORTLISTED") return "badge-warning";
+  return "badge-ineligible";
 }
 
 function renderCompanyDrivesGrid(companies) {
@@ -51,7 +57,7 @@ function renderCompanyDrivesGrid(companies) {
     title.textContent = `#${company.priority} ${company.name}`;
     const roleLine = document.createElement("small");
     roleLine.className = "text-muted";
-    roleLine.textContent = `${company.role || "Software Engineer"} · ${company.ctcLpa || 0} LPA`;
+    roleLine.textContent = `${company.role || "Software Engineer"} · ${company.ctcLpa || 0} LPA · ${company.location || "Hyderabad"} (${company.workMode || "HYBRID"})`;
     titleWrap.append(title, roleLine);
 
     const seatBadge = document.createElement("span");
@@ -77,6 +83,13 @@ function renderCompanyDrivesGrid(companies) {
     previewBtn.dataset.code = company.companyCode;
     previewBtn.textContent = isActive ? "Previewing" : "Preview";
 
+    const shortlistDriveBtn = document.createElement("button");
+    shortlistDriveBtn.type = "button";
+    shortlistDriveBtn.className = "btn btn-sm btn-outline-success";
+    shortlistDriveBtn.dataset.action = "shortlist-drive";
+    shortlistDriveBtn.dataset.code = company.companyCode;
+    shortlistDriveBtn.textContent = "Shortlist for Interview";
+
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn btn-sm btn-outline-secondary";
@@ -91,10 +104,40 @@ function renderCompanyDrivesGrid(companies) {
     deleteBtn.dataset.code = company.companyCode;
     deleteBtn.textContent = "Delete";
 
-    actions.append(previewBtn, editBtn, deleteBtn);
+    actions.append(previewBtn, shortlistDriveBtn, editBtn, deleteBtn);
     card.append(top, criteriaLine, actions);
     grid.appendChild(card);
   });
+}
+
+function buildOfferActionButtons(item) {
+  const wrap = document.createElement("div");
+  wrap.className = "d-flex flex-wrap gap-1";
+
+  const makeBtn = (label, action, cls) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `btn btn-sm ${cls}`;
+    b.dataset.action = action;
+    b.dataset.id = item._id;
+    b.textContent = label;
+    return b;
+  };
+
+  if (item.status === "SHORTLISTED") {
+    wrap.append(
+      makeBtn("Offer", "mark-offer", "btn-outline-success"),
+      makeBtn("Reject", "reject-candidate", "btn-outline-danger")
+    );
+  } else if (item.status === "OFFERED" || item.status === "SELECTED") {
+    wrap.append(
+      makeBtn("Accept", "accept-offer", "btn-success"),
+      makeBtn("Decline", "decline-offer", "btn-outline-warning")
+    );
+  } else if (item.status === "ACCEPTED") {
+    wrap.append(makeBtn("Withdraw", "withdraw-offer", "btn-outline-danger"));
+  }
+  return wrap;
 }
 
 function renderAllocatedTables(shortlistsData) {
@@ -116,7 +159,7 @@ function renderAllocatedTables(shortlistsData) {
     tabBadge.textContent = String(shortlistsData.placedCount || 0);
   }
 
-  companies.forEach(({ company, selected }) => {
+  companies.forEach(({ company, selected, waitlisted = [] }) => {
     const col = document.createElement("div");
     col.className = "col-12 col-lg-6";
 
@@ -124,14 +167,16 @@ function renderAllocatedTables(shortlistsData) {
     card.className = "app-card h-100";
 
     const heading = document.createElement("div");
-    heading.className = "d-flex justify-content-between align-items-center mb-3";
+    heading.className = "d-flex justify-content-between align-items-start gap-2 mb-3";
+    const titleBlock = document.createElement("div");
     const h2 = document.createElement("h2");
     h2.className = "section-title mb-0";
-    h2.textContent = `#${company.priority} ${company.name} — Selected (${selected.length}/${company.seats})`;
-    const ctcSpan = document.createElement("span");
-    ctcSpan.className = "small text-muted fw-semibold";
-    ctcSpan.textContent = `${company.ctcLpa || 0} LPA`;
-    heading.append(h2, ctcSpan);
+    h2.textContent = `#${company.priority} ${company.name} (${selected.length}/${company.seats})`;
+    const locLine = document.createElement("small");
+    locLine.className = "text-muted";
+    locLine.textContent = `${company.location || "Hyderabad"} (${company.workMode || "HYBRID"}) · ${company.ctcLpa || 0} LPA`;
+    titleBlock.append(h2, locLine);
+    heading.appendChild(titleBlock);
 
     const wrap = document.createElement("div");
     wrap.className = "table-responsive";
@@ -140,7 +185,7 @@ function renderAllocatedTables(shortlistsData) {
 
     const thead = document.createElement("thead");
     const tr = document.createElement("tr");
-    ["Rank", "ID", "Name", "Dept", "Score", "Action"].forEach(text => {
+    ["Rank", "Student", "Dept", "Score", "State", "Action"].forEach(text => {
       const th = document.createElement("th");
       th.textContent = text;
       tr.appendChild(th);
@@ -153,7 +198,7 @@ function renderAllocatedTables(shortlistsData) {
       const cell = document.createElement("td");
       cell.colSpan = 6;
       cell.className = "empty-state";
-      cell.textContent = "No students allocated yet.";
+      cell.textContent = "No candidates allocated or shortlisted yet.";
       row.appendChild(cell);
       tbody.appendChild(row);
     } else {
@@ -167,11 +212,16 @@ function renderAllocatedTables(shortlistsData) {
         rankBadge.textContent = String(item.rank);
         rankCell.appendChild(rankBadge);
 
-        const idCell = document.createElement("td");
-        idCell.textContent = item.studentId;
-
         const nameCell = document.createElement("td");
-        nameCell.textContent = item.studentName;
+        const nameDiv = document.createElement("div");
+        nameDiv.className = "fw-semibold";
+        nameDiv.textContent = `${item.studentName} (${item.studentId})`;
+        const prefSmall = document.createElement("small");
+        prefSmall.className = "text-muted";
+        prefSmall.textContent = Array.isArray(item.preferredLocations) && item.preferredLocations.length > 0
+          ? `Prefers: ${item.preferredLocations.join(", ")}`
+          : "Prefers: Any";
+        nameCell.append(nameDiv, prefSmall);
 
         const deptCell = document.createElement("td");
         deptCell.textContent = item.department;
@@ -180,16 +230,16 @@ function renderAllocatedTables(shortlistsData) {
         scoreCell.className = "score-value";
         scoreCell.textContent = formatScore(item.score);
 
-        const actionCell = document.createElement("td");
-        const withdrawBtn = document.createElement("button");
-        withdrawBtn.type = "button";
-        withdrawBtn.className = "btn btn-sm btn-outline-danger";
-        withdrawBtn.dataset.action = "withdraw-offer";
-        withdrawBtn.dataset.id = item._id;
-        withdrawBtn.textContent = "Withdraw";
-        actionCell.appendChild(withdrawBtn);
+        const stateCell = document.createElement("td");
+        const stBadge = document.createElement("span");
+        stBadge.className = `status-badge ${getStatusBadgeClass(item.status)}`;
+        stBadge.textContent = item.status;
+        stateCell.appendChild(stBadge);
 
-        row.append(rankCell, idCell, nameCell, deptCell, scoreCell, actionCell);
+        const actionCell = document.createElement("td");
+        actionCell.appendChild(buildOfferActionButtons(item));
+
+        row.append(rankCell, nameCell, deptCell, scoreCell, stateCell, actionCell);
         tbody.appendChild(row);
       });
     }
@@ -197,6 +247,16 @@ function renderAllocatedTables(shortlistsData) {
     table.append(thead, tbody);
     wrap.appendChild(table);
     card.append(heading, wrap);
+
+    if (waitlisted.length > 0) {
+      const wlBox = document.createElement("div");
+      wlBox.className = "mt-3 pt-2 border-top small text-muted";
+      wlBox.textContent = `Waitlist Queue (${waitlisted.length}): ${waitlisted
+        .map((w, idx) => `#${idx + 1} ${w.studentName} (${w.studentId})`)
+        .join(", ")}`;
+      card.appendChild(wlBox);
+    }
+
     col.appendChild(card);
     container.appendChild(col);
   });
@@ -220,9 +280,9 @@ function renderEligiblePreview(previewData) {
   if (!eligibleBody || !rejectedBody) return;
 
   const company = previewData.company;
-  if (heading) heading.textContent = `ELIGIBLE STUDENTS — ${company.name.toUpperCase()} (RANKED)`;
+  if (heading) heading.textContent = `ELIGIBLE STUDENTS — ${company.name.toUpperCase()} (${company.location || "Hyderabad"})`;
   if (subtitle) {
-    subtitle.textContent = `Weights: Apt ${company.weights.aptitude}, Cod ${company.weights.coding}, Comm ${company.weights.communication} · Tie-break: higher CGPA, lower ID.`;
+    subtitle.textContent = `${company.workMode || "HYBRID"} · Weights: Apt ${company.weights.aptitude}, Cod ${company.weights.coding}, Comm ${company.weights.communication} · Tie-break: higher CGPA, lower ID.`;
   }
 
   const eligible = filterByQuery(previewData.eligible || []);
@@ -353,6 +413,8 @@ function openCompanyModal(company = null) {
   document.getElementById("compSeats").value = company ? company.seats : 2;
   document.getElementById("compPriority").value = company ? company.priority : (cachedCompanies.length + 1);
   document.getElementById("compCtc").value = company ? (company.ctcLpa ?? 0) : 10;
+  document.getElementById("compLocation").value = company ? (company.location || "Hyderabad") : "Hyderabad";
+  document.getElementById("compWorkMode").value = company ? (company.workMode || "HYBRID") : "HYBRID";
   document.getElementById("compDate").value = company ? (company.driveDate || "2026-12-17") : "2026-12-17";
 
   const c = company?.criteria || {};
@@ -392,6 +454,8 @@ async function handleCompanyFormSubmit(event) {
     seats: Number(document.getElementById("compSeats").value),
     priority: Number(document.getElementById("compPriority").value),
     ctcLpa: Number(document.getElementById("compCtc").value),
+    location: document.getElementById("compLocation").value.trim() || "Hyderabad",
+    workMode: document.getElementById("compWorkMode").value,
     driveDate: document.getElementById("compDate").value,
     criteria: {
       cgpa: Number(document.getElementById("compMinCgpa").value),
@@ -455,7 +519,7 @@ function initShortlist() {
         if (allocTabEl && window.bootstrap) {
           window.bootstrap.Tab.getOrCreateInstance(allocTabEl).show();
         }
-        showMessage("Priority allocation finished cleanly. Review allocated offers below.", "success");
+        showMessage("Priority allocation finished. You can Accept, Decline (e.g. location), or Withdraw offers below.", "success");
       } catch (err) {
         showMessage(err.message || "Allocation failed.", "danger");
       } finally {
@@ -479,6 +543,18 @@ function initShortlist() {
       if (action === "preview-company") {
         previewCompanyCode = code;
         await refreshShortlistPage();
+      } else if (action === "shortlist-drive") {
+        try {
+          const res = await window.api.post("/shortlists/drive-shortlist", { companyCode: code }, { idempotencyKey: createIdempotencyKey() });
+          await refreshShortlistPage();
+          const allocTabEl = document.getElementById("allocations-tab");
+          if (allocTabEl && window.bootstrap) {
+            window.bootstrap.Tab.getOrCreateInstance(allocTabEl).show();
+          }
+          showMessage(`Shortlisted ${res.shortlistedCount} eligible candidate(s) for ${code} interview.`, "success");
+        } catch (err) {
+          showMessage(err.message || "Failed to shortlist for drive.", "danger");
+        }
       } else if (action === "edit-company") {
         const comp = cachedCompanies.find(c => c.companyCode === code);
         if (comp) openCompanyModal(comp);
@@ -496,15 +572,40 @@ function initShortlist() {
   }
   if (allocatedContainer) {
     allocatedContainer.addEventListener("click", async event => {
-      const btn = event.target.closest("button[data-action='withdraw-offer']");
+      const btn = event.target.closest("button[data-action]");
       if (!btn) return;
-      if (!window.confirm("Withdraw this student's offer and free up the seat?")) return;
+      const { action, id } = btn.dataset;
+
       try {
-        await window.api.patch(`/shortlists/${encodeURIComponent(btn.dataset.id)}/withdraw`, {});
-        await refreshShortlistPage();
-        showMessage("Offer withdrawn and seat freed.", "info");
+        if (action === "mark-offer") {
+          await window.api.patch(`/shortlists/${encodeURIComponent(id)}/offer`, {});
+          await refreshShortlistPage();
+          showMessage("Candidate marked OFFERED.", "success");
+        } else if (action === "accept-offer") {
+          const res = await window.api.patch(`/shortlists/${encodeURIComponent(id)}/accept`, {});
+          await refreshShortlistPage();
+          const promotedMsg = res.autoPromoted?.length ? ` Waitlist auto-promoted ${res.autoPromoted.length} candidate(s).` : "";
+          showMessage(`Offer ACCEPTED! All other drives released.${promotedMsg}`, "success");
+        } else if (action === "decline-offer") {
+          const reason = window.prompt("Reason for declining offer (e.g., Location preference: Chennai):", "Location preference");
+          if (reason === null) return;
+          const res = await window.api.patch(`/shortlists/${encodeURIComponent(id)}/decline`, { reason });
+          await refreshShortlistPage();
+          const promotedMsg = res.autoPromoted ? ` Auto-promoted ${res.autoPromoted.studentId} from waitlist!` : "";
+          showMessage(`Offer DECLINED (${reason}).${promotedMsg}`, "info");
+        } else if (action === "reject-candidate") {
+          await window.api.patch(`/shortlists/${encodeURIComponent(id)}/reject`, { reason: "Did not clear interview" });
+          await refreshShortlistPage();
+          showMessage("Candidate marked REJECTED; other drives remain open.", "info");
+        } else if (action === "withdraw-offer") {
+          if (!window.confirm("Withdraw this student's offer and promote next waitlisted candidate?")) return;
+          const res = await window.api.patch(`/shortlists/${encodeURIComponent(id)}/withdraw`, {});
+          await refreshShortlistPage();
+          const promotedMsg = res.autoPromoted ? ` Auto-promoted ${res.autoPromoted.studentId} from waitlist!` : "";
+          showMessage(`Offer withdrawn.${promotedMsg}`, "info");
+        }
       } catch (err) {
-        showMessage(err.message || "Failed to withdraw offer.", "danger");
+        showMessage(err.message || "Action failed.", "danger");
       }
     });
   }

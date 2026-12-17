@@ -16,7 +16,8 @@ const ALLOWED_CREATE_FIELDS = [
   "communication",
   "tenthPercent",
   "twelfthPercent",
-  "placementStatus"
+  "placementStatus",
+  "preferredLocations"
 ];
 
 const ALLOWED_UPDATE_FIELDS = [
@@ -30,7 +31,8 @@ const ALLOWED_UPDATE_FIELDS = [
   "communication",
   "tenthPercent",
   "twelfthPercent",
-  "placementStatus"
+  "placementStatus",
+  "preferredLocations"
 ];
 
 function parseFiniteNumber(value) {
@@ -143,6 +145,15 @@ function normalizeStudentPayload(raw, { partial = false, importMode = false } = 
     normalized.placementStatus = status;
   } else if (!partial) {
     normalized.placementStatus = "ELIGIBLE_POOL";
+  }
+
+  if (raw.preferredLocations !== undefined) {
+    const list = Array.isArray(raw.preferredLocations)
+      ? raw.preferredLocations
+      : String(raw.preferredLocations).split(",");
+    normalized.preferredLocations = list.map(loc => String(loc).trim()).filter(Boolean);
+  } else if (!partial) {
+    normalized.preferredLocations = [];
   }
 
   if (partial && Object.keys(normalized).length === 0) {

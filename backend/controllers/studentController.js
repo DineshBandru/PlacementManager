@@ -41,7 +41,11 @@ function attachComputedEligibility(studentDoc, offer = null) {
 async function getActiveOffersMap() {
   const allocDoc = await ShortlistState.findOne({ key: "allocations", isDeleted: false }).lean();
   const items = Array.isArray(allocDoc?.metadata?.items) ? allocDoc.metadata.items : [];
-  return new Map(items.filter(i => !i.isDeleted && i.status === "SELECTED").map(i => [i.studentId, i]));
+  return new Map(
+    items
+      .filter(i => !i.isDeleted && ["SELECTED", "ACCEPTED", "OFFERED"].includes(i.status))
+      .map(i => [i.studentId, i])
+  );
 }
 
 const listStudents = asyncHandler(async (req, res) => {

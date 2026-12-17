@@ -97,6 +97,15 @@ const studentSchema = new mongoose.Schema(
       enum: ["ELIGIBLE_POOL", "OPTED_OUT", "DEBARRED"],
       default: "ELIGIBLE_POOL"
     },
+    preferredLocations: {
+      type: [String],
+      default: []
+    },
+    declineCount: {
+      type: Number,
+      default: 0,
+      min: [0, "Decline count cannot be negative."]
+    },
     isDeleted: {
       type: Boolean,
       default: false

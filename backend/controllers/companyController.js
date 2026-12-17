@@ -99,6 +99,20 @@ function normalizeAndValidateCompany(raw, { partial = false } = {}) {
   }
 
   if (raw.role !== undefined) out.role = String(raw.role || "Software Engineer").trim();
+  if (raw.location !== undefined) {
+    out.location = String(raw.location || "Hyderabad").trim();
+  } else if (!partial) {
+    out.location = "Hyderabad";
+  }
+  if (raw.workMode !== undefined) {
+    const mode = String(raw.workMode || "HYBRID").trim().toUpperCase();
+    if (!["ONSITE", "HYBRID", "REMOTE"].includes(mode)) {
+      return { error: "workMode must be ONSITE, HYBRID, or REMOTE." };
+    }
+    out.workMode = mode;
+  } else if (!partial) {
+    out.workMode = "HYBRID";
+  }
   if (raw.ctcLpa !== undefined) {
     const ctc = Number(raw.ctcLpa);
     if (!Number.isFinite(ctc) || ctc < 0) return { error: "ctcLpa must be 0 or greater." };

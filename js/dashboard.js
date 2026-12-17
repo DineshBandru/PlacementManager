@@ -191,7 +191,7 @@ function renderCompanyCriteriaBanner(company) {
   });
 
   if (note) {
-    note.textContent = `${company.name} (${company.role || "Role"} · ${company.ctcLpa || 0} LPA) — Score weights: Aptitude ${w.aptitude ?? 0.3}, Coding ${w.coding ?? 0.4}, Communication ${w.communication ?? 0.3}.`;
+    note.textContent = `${company.name} (${company.role || "Role"} · ${company.location || "Hyderabad"} · ${company.workMode || "HYBRID"} · ${company.ctcLpa || 0} LPA) — Score weights: Aptitude ${w.aptitude ?? 0.3}, Coding ${w.coding ?? 0.4}, Communication ${w.communication ?? 0.3}.`;
   }
 }
 
