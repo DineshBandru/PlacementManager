@@ -368,10 +368,11 @@ async function openAuditModal(studentId) {
 function parseBulkRows(rawText) {
   const trimmed = rawText.trim();
   if (!trimmed) throw new Error("Enter JSON or CSV student rows first.");
-  if (trimmed.startsWith("[")) {
+  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
     const parsed = JSON.parse(trimmed);
-    if (!Array.isArray(parsed)) throw new Error("JSON bulk import must be an array.");
-    return parsed;
+    const list = Array.isArray(parsed) ? parsed : parsed && parsed.students;
+    if (!Array.isArray(list)) throw new Error("JSON bulk import must be an array or { students: [...] }.");
+    return list;
   }
   const lines = trimmed.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
   const rows = [];

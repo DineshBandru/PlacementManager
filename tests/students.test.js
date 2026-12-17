@@ -408,7 +408,7 @@ test("POST /import is idempotent on repeated calls and preserves leading zeros",
     if (err) throw err;
   });
   assert.equal(res1.statusCode, 200);
-  assert.equal(res1.body.data.imported, 6);
+  assert.equal(res1.body.data.imported, seedScript.SAMPLE_STUDENTS.length);
   assert.equal(res1.body.data.skipped, 0);
   assert.equal(res1.body.data.shortlistImported, true);
 
@@ -418,9 +418,9 @@ test("POST /import is idempotent on repeated calls and preserves leading zeros",
   });
   assert.equal(res2.statusCode, 200);
   assert.equal(res2.body.data.imported, 0);
-  assert.equal(res2.body.data.skipped, 6);
+  assert.equal(res2.body.data.skipped, seedScript.SAMPLE_STUDENTS.length);
   assert.equal(res2.body.data.shortlistImported, false);
-  assert.equal(store.students.length, 6);
+  assert.equal(store.students.length, seedScript.SAMPLE_STUDENTS.length);
 });
 
 test("explainIndexes summarizeExecution formats executionStats cleanly", () => {

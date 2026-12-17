@@ -18,23 +18,31 @@
       <section class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
         <div>
           <h1 class="page-title mb-1">Placement Analytics Dashboard</h1>
-          <p class="page-subtitle mb-0">Monitor student eligibility, performance and department-wise results.</p>
+          <p class="page-subtitle mb-0">View dynamic per-company criteria, ranked eligibility, multi-company allocations, and department analytics.</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-          <a href="students.html" class="btn btn-primary">Manage Students</a>
-          <a href="shortlist.html" class="btn btn-outline-primary">Manage Shortlist</a>
+          <button type="button" id="runDashboardAllocationBtn" class="btn btn-primary">Run Priority Allocation</button>
+          <a href="students.html" class="btn btn-outline-primary">Manage Students</a>
+          <a href="shortlist.html" class="btn btn-outline-primary">Drives &amp; Shortlist</a>
         </div>
       </section>
 
       <section class="app-card criteria-card mb-4" aria-labelledby="criteriaHeading">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-          <h2 id="criteriaHeading" class="criteria-title mb-0">Company Criteria</h2>
-          <span class="criteria-chip">CGPA ≥ 7.0</span>
-          <span class="criteria-chip">Aptitude ≥ 60</span>
-          <span class="criteria-chip">Coding ≥ 50</span>
-          <span class="criteria-chip">Communication ≥ 50</span>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+          <h2 id="criteriaHeading" class="criteria-title mb-0">Company Drive Criteria</h2>
+          <div class="d-flex align-items-center gap-2">
+            <label for="companySelector" class="small fw-semibold text-muted mb-0">View Company:</label>
+            <select id="companySelector" class="form-select form-select-sm" style="min-height: 36px; min-width: 220px;">
+              <option value="">Loading companies...</option>
+            </select>
+          </div>
         </div>
-        <p class="criteria-note mb-0 mt-2">Students must meet all four minimum requirements to be eligible.</p>
+        <div id="companyCriteriaList" class="d-flex flex-wrap align-items-center gap-2">
+          <span class="criteria-chip">Loading criteria...</span>
+        </div>
+        <p id="companyCriteriaNote" class="criteria-note mb-0 mt-2">
+          Select any scheduled company above to inspect its exact cutoffs, static 10th/12th rules, backlog limit, and ranked candidates.
+        </p>
       </section>
 
       <section class="row g-3 mb-4" aria-label="Placement statistics">
@@ -49,10 +57,10 @@
         </div>
         <div class="col-12 col-sm-6 col-lg-3">
           <article class="app-card stat-card h-100">
-            <div class="stat-icon stat-icon-green" aria-hidden="true">✓</div>
+            <div class="stat-icon stat-icon-green" aria-hidden="true">&#10003;</div>
             <div>
               <div class="stat-value" id="eligibleCount">0</div>
-              <div class="stat-label">Eligible Students</div>
+              <div class="stat-label" id="eligibleCardLabel">Eligible Students</div>
             </div>
           </article>
         </div>
@@ -67,20 +75,23 @@
         </div>
         <div class="col-12 col-sm-6 col-lg-3">
           <article class="app-card stat-card h-100">
-            <div class="stat-icon stat-icon-amber" aria-hidden="true">★</div>
+            <div class="stat-icon stat-icon-amber" aria-hidden="true">&#9733;</div>
             <div>
               <div class="stat-value" id="shortlistedCount">0</div>
-              <div class="stat-label">Shortlisted</div>
+              <div class="stat-label">Placed / Shortlisted</div>
             </div>
           </article>
         </div>
       </section>
 
+      <!-- Multi-Company Allocation Results -->
+      <section id="companyAllocationsContainer" class="row g-3 mb-4" aria-label="Company allocations"></section>
+
       <section class="app-card mb-4" aria-labelledby="rankedHeading">
         <div class="section-heading">
           <div>
             <h2 id="rankedHeading" class="section-title mb-1">Eligible Students — Ranked</h2>
-            <p class="section-subtitle mb-0">Ranked by weighted aptitude, coding and communication scores.</p>
+            <p id="rankedSubtitle" class="section-subtitle mb-0">Ranked using the selected company's weighted score and tie-breakers.</p>
           </div>
           <span class="section-count" id="rankedStudentCount">0 students</span>
         </div>
@@ -102,7 +113,7 @@
             <div class="section-heading">
               <div>
                 <h2 class="section-title mb-1">Not Eligible Students</h2>
-                <p class="section-subtitle mb-0">Students who did not meet one or more criteria.</p>
+                <p id="ineligibleSubtitle" class="section-subtitle mb-0">Students who did not meet one or more criteria.</p>
               </div>
               <span class="section-count" id="ineligibleStudentCount">0 students</span>
             </div>
@@ -121,14 +132,21 @@
             <div class="section-heading">
               <div>
                 <h2 class="section-title mb-1">Department-wise Eligibility</h2>
-                <p class="section-subtitle mb-0">Eligibility distribution across departments.</p>
+                <p class="section-subtitle mb-0">Base eligibility distribution &amp; average score across departments.</p>
               </div>
             </div>
             <div class="table-responsive">
               <table class="table table-hover align-middle">
-                <thead><tr><th scope="col">Department</th><th scope="col" class="text-center">Eligible</th><th scope="col" class="text-center">Not Eligible</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th scope="col">Department</th>
+                    <th scope="col" class="text-center">Eligible</th>
+                    <th scope="col" class="text-center">Not Eligible</th>
+                    <th scope="col" class="text-end">Avg Score</th>
+                  </tr>
+                </thead>
                 <tbody id="departmentTableBody">
-                  <tr><td colspan="3" class="empty-state">Loading departments...</td></tr>
+                  <tr><td colspan="4" class="empty-state">Loading departments...</td></tr>
                 </tbody>
               </table>
             </div>
@@ -136,8 +154,9 @@
         </div>
       </section>
 
-      <div class="dashboard-bottom-action d-flex justify-content-end">
-        <a href="shortlist.html" class="btn btn-primary">Manage Shortlist <span aria-hidden="true">→</span></a>
+      <div class="dashboard-bottom-action d-flex justify-content-end gap-2">
+        <a href="students.html" class="btn btn-outline-primary">Manage Students</a>
+        <a href="shortlist.html" class="btn btn-primary">Manage Drives &amp; Shortlist <span aria-hidden="true">&rarr;</span></a>
       </div>
     </div>
   </main>
