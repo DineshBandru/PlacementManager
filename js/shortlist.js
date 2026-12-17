@@ -22,37 +22,36 @@ function formatScore(value) {
 
 function renderCompanyDrivesGrid(companies) {
   const grid = document.getElementById("companyDrivesGrid");
+  const countEl = document.getElementById("companyDrivesCount");
   if (!grid) return;
   grid.replaceChildren();
+  if (countEl) {
+    countEl.textContent = `${companies.length} ${companies.length === 1 ? "drive" : "drives"}`;
+  }
 
   if (!companies || companies.length === 0) {
-    const col = document.createElement("div");
-    col.className = "col-12";
     const empty = document.createElement("div");
     empty.className = "empty-state";
     empty.textContent = "No company drives configured. Click '+ Add Company Drive' to create one.";
-    col.appendChild(empty);
-    grid.appendChild(col);
+    grid.appendChild(empty);
     return;
   }
 
   companies.forEach(company => {
-    const col = document.createElement("div");
-    col.className = "col-12 col-lg-6";
-
+    const isActive = previewCompanyCode === company.companyCode;
     const card = document.createElement("div");
-    card.className = `p-3 border rounded-3 h-100 ${previewCompanyCode === company.companyCode ? "border-primary bg-light" : "bg-white"}`;
+    card.className = `drive-item-card${isActive ? " is-active" : ""}`;
 
     const top = document.createElement("div");
-    top.className = "d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2";
+    top.className = "d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1";
 
     const titleWrap = document.createElement("div");
-    const title = document.createElement("h3");
-    title.className = "fs-6 fw-bold mb-0";
-    title.textContent = `Priority #${company.priority} — ${company.name} (${company.companyCode})`;
+    const title = document.createElement("div");
+    title.className = "fw-bold";
+    title.textContent = `#${company.priority} ${company.name}`;
     const roleLine = document.createElement("small");
     roleLine.className = "text-muted";
-    roleLine.textContent = `${company.role || "Software Engineer"} · ${company.ctcLpa || 0} LPA · ${company.driveDate || ""}`;
+    roleLine.textContent = `${company.role || "Software Engineer"} · ${company.ctcLpa || 0} LPA`;
     titleWrap.append(title, roleLine);
 
     const seatBadge = document.createElement("span");
@@ -61,27 +60,22 @@ function renderCompanyDrivesGrid(companies) {
     top.append(titleWrap, seatBadge);
 
     const c = company.criteria || {};
-    const w = company.weights || {};
     const deptsText = Array.isArray(c.allowedDepartments) && c.allowedDepartments.length > 0
       ? c.allowedDepartments.join(", ")
       : "All Depts";
     const criteriaLine = document.createElement("p");
-    criteriaLine.className = "small mb-1";
-    criteriaLine.textContent = `Cutoffs: CGPA ≥ ${c.cgpa}, Apt ≥ ${c.aptitude}, Cod ≥ ${c.coding}, Comm ≥ ${c.communication}, Backlogs ≤ ${c.maxBacklogs ?? 0}, 10th ≥ ${c.minTenth ?? 0}%, 12th ≥ ${c.minTwelfth ?? 0}% (${deptsText})`;
-
-    const weightsLine = document.createElement("p");
-    weightsLine.className = "small text-muted mb-3";
-    weightsLine.textContent = `Weights: Apt ${w.aptitude} · Cod ${w.coding} · Comm ${w.communication}`;
+    criteriaLine.className = "small text-muted mb-2";
+    criteriaLine.textContent = `CGPA ≥ ${c.cgpa} · 10th/12th ≥ ${c.minTenth ?? 0}%/${c.minTwelfth ?? 0}% · Backlogs ≤ ${c.maxBacklogs ?? 0} · ${deptsText}`;
 
     const actions = document.createElement("div");
     actions.className = "d-flex flex-wrap gap-2";
 
     const previewBtn = document.createElement("button");
     previewBtn.type = "button";
-    previewBtn.className = "btn btn-sm btn-outline-primary";
+    previewBtn.className = isActive ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline-primary";
     previewBtn.dataset.action = "preview-company";
     previewBtn.dataset.code = company.companyCode;
-    previewBtn.textContent = previewCompanyCode === company.companyCode ? "Previewing" : "Preview Eligible";
+    previewBtn.textContent = isActive ? "Previewing" : "Preview";
 
     const editBtn = document.createElement("button");
     editBtn.type = "button";
@@ -98,15 +92,15 @@ function renderCompanyDrivesGrid(companies) {
     deleteBtn.textContent = "Delete";
 
     actions.append(previewBtn, editBtn, deleteBtn);
-    card.append(top, criteriaLine, weightsLine, actions);
-    col.appendChild(card);
-    grid.appendChild(col);
+    card.append(top, criteriaLine, actions);
+    grid.appendChild(card);
   });
 }
 
 function renderAllocatedTables(shortlistsData) {
   const container = document.getElementById("allocatedTablesContainer");
   const counterEl = document.getElementById("shortlistCount");
+  const tabBadge = document.getElementById("allocatedTabBadge");
   if (!container) return;
   container.replaceChildren();
 
@@ -117,6 +111,9 @@ function renderAllocatedTables(shortlistsData) {
   });
   if (counterEl) {
     counterEl.textContent = `${shortlistsData.placedCount} / ${totalSeats} seats`;
+  }
+  if (tabBadge) {
+    tabBadge.textContent = String(shortlistsData.placedCount || 0);
   }
 
   companies.forEach(({ company, selected }) => {
@@ -130,8 +127,11 @@ function renderAllocatedTables(shortlistsData) {
     heading.className = "d-flex justify-content-between align-items-center mb-3";
     const h2 = document.createElement("h2");
     h2.className = "section-title mb-0";
-    h2.textContent = `${company.name} — Selected (${selected.length}/${company.seats})`;
-    heading.appendChild(h2);
+    h2.textContent = `#${company.priority} ${company.name} — Selected (${selected.length}/${company.seats})`;
+    const ctcSpan = document.createElement("span");
+    ctcSpan.className = "small text-muted fw-semibold";
+    ctcSpan.textContent = `${company.ctcLpa || 0} LPA`;
+    heading.append(h2, ctcSpan);
 
     const wrap = document.createElement("div");
     wrap.className = "table-responsive";
@@ -215,16 +215,21 @@ function renderEligiblePreview(previewData) {
   const subtitle = document.getElementById("eligiblePreviewSubtitle");
   const eligibleBody = document.getElementById("eligibleTableBody");
   const rejectedBody = document.getElementById("rejectedTableBody");
+  const eligBadge = document.getElementById("previewEligibleCount");
+  const ineligBadge = document.getElementById("previewIneligibleCount");
   if (!eligibleBody || !rejectedBody) return;
 
   const company = previewData.company;
   if (heading) heading.textContent = `ELIGIBLE STUDENTS — ${company.name.toUpperCase()} (RANKED)`;
   if (subtitle) {
-    subtitle.textContent = `Weights: Apt ${company.weights.aptitude}, Cod ${company.weights.coding}, Comm ${company.weights.communication}. Tie-break: higher CGPA, lower ID.`;
+    subtitle.textContent = `Weights: Apt ${company.weights.aptitude}, Cod ${company.weights.coding}, Comm ${company.weights.communication} · Tie-break: higher CGPA, lower ID.`;
   }
 
   const eligible = filterByQuery(previewData.eligible || []);
   const ineligible = filterByQuery(previewData.ineligible || []);
+
+  if (eligBadge) eligBadge.textContent = `${eligible.length} eligible`;
+  if (ineligBadge) ineligBadge.textContent = `${ineligible.length} ineligible`;
 
   eligibleBody.replaceChildren();
   if (eligible.length === 0) {
@@ -356,8 +361,8 @@ function openCompanyModal(company = null) {
   document.getElementById("compMinCod").value = c.coding ?? 50;
   document.getElementById("compMinComm").value = c.communication ?? 50;
   document.getElementById("compMaxBacklogs").value = c.maxBacklogs ?? 0;
-  document.getElementById("compMinTenth").value = c.minTenth ?? 0;
-  document.getElementById("compMinTwelfth").value = c.minTwelfth ?? 0;
+  document.getElementById("compMinTenth").value = c.minTenth ?? 60;
+  document.getElementById("compMinTwelfth").value = c.minTwelfth ?? 60;
   document.getElementById("compAllowedDepts").value = Array.isArray(c.allowedDepartments) ? c.allowedDepartments.join(", ") : "";
 
   const w = company?.weights || {};
@@ -444,12 +449,13 @@ function initShortlist() {
     allocateBtn.addEventListener("click", async () => {
       try {
         allocateBtn.disabled = true;
-        const result = await window.api.post("/shortlists/allocate", {}, { idempotencyKey: createIdempotencyKey() });
+        await window.api.post("/shortlists/allocate", {}, { idempotencyKey: createIdempotencyKey() });
         await refreshShortlistPage();
-        const summary = Object.entries(result)
-          .map(([k, ids]) => `${k}: ${Array.isArray(ids) ? ids.join(", ") || "none" : ""}`)
-          .join(" | ");
-        showMessage(`Priority allocation finished (${summary}).`, "success");
+        const allocTabEl = document.getElementById("allocations-tab");
+        if (allocTabEl && window.bootstrap) {
+          window.bootstrap.Tab.getOrCreateInstance(allocTabEl).show();
+        }
+        showMessage("Priority allocation finished cleanly. Review allocated offers below.", "success");
       } catch (err) {
         showMessage(err.message || "Allocation failed.", "danger");
       } finally {
